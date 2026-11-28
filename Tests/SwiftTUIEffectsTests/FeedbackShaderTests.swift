@@ -1,0 +1,261 @@
+import SwiftTUI
+import SwiftTUIEffects
+import Testing
+
+@MainActor
+@Suite("Feedback frames")
+struct FeedbackShaderTests {
+  private func draw(_ content: some View) -> [[RasterCell]] {
+    let scene = content.frame(width: 36, height: 13, alignment: .center)
+    let frame = DefaultRenderer().render(scene, proposal: .init(width: 36, height: 13))
+    #expect(frame.diagnostics.runtime.issues.isEmpty)
+    return frame.rasterSurface.cells
+  }
+
+  private var label: some View {
+    Link("Save 界", destination: "https://example.com/save")
+      .foregroundStyle(Color(hexRGB: 0x587599))
+  }
+
+  @Test("The shine moves along existing linked text and keeps wide glyphs intact")
+  func shine() {
+    let baseline = draw(label)
+    let row = baseline.firstIndex { $0.contains { $0.character == "S" } }!
+    let early = draw(label.feedbackEffect(.shine, progress: 0.32))
+    let late = draw(label.feedbackEffect(.shine, progress: 0.69))
+    func brightColumns(_ frame: [[RasterCell]]) -> [Int] {
+      baseline[row].indices.filter { baseline[row][$0].style != frame[row][$0].style }
+    }
+    let earlyColumns = brightColumns(early)
+    let lateColumns = brightColumns(late)
+    #expect(!earlyColumns.isEmpty && !lateColumns.isEmpty)
+    #expect((earlyColumns.first ?? 36) < (lateColumns.first ?? 0))
+    for frame in [early, late] {
+      #expect(frame.flatMap { $0.map(\.character) } == baseline.flatMap { $0.map(\.character) })
+      #expect(frame[row].map(\.spanWidth) == baseline[row].map(\.spanWidth))
+      #expect(frame[row].map(\.hyperlink) == baseline[row].map(\.hyperlink))
+    }
+    #expect(baseline[row].contains { $0.hyperlink == "https://example.com/save" })
+  }
+
+  @Test("The same burst replays outside its label without carrying its link")
+  func burst() {
+    let baseline = draw(label)
+    let first = draw(label.feedbackEffect(.sparkBurst(seed: 42), progress: 0.43))
+    #expect(first == draw(label.feedbackEffect(.sparkBurst(seed: 42), progress: 0.43)))
+    #expect(first != draw(label.feedbackEffect(.sparkBurst(seed: 43), progress: 0.43)))
+    #expect(first != draw(label.feedbackEffect(.sparkBurst(seed: 42), progress: 0.72)))
+
+    let labelRow = baseline.firstIndex { $0.contains { $0.character == "S" } }!
+    var sparks = 0
+    for (y, row) in first.enumerated() {
+      for (x, cell) in row.enumerated() {
+        if let scalar = cell.character.unicodeScalars.first,
+          (0x2801...0x28ff).contains(scalar.value)
+        {
+          sparks += 1
+          #expect(cell.hyperlink == nil)
+          #expect(y < labelRow && y >= labelRow - 4)
+        } else {
+          #expect(cell == baseline[y][x])
+        }
+      }
+    }
+    #expect(sparks >= 3)
+  }
+
+  @Test("A ripple bends narrow letters and preserves links and wide spans")
+  func ripple() {
+    let panel = VStack(alignment: .leading, spacing: 0) {
+      Text("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+      HStack(spacing: 0) {
+        Text("ABCDEFGHIJ")
+        label
+        Text("RSTUVWXYZ")
+      }
+      Text("abcdefghijklmnopqrstuvwxyz")
+      Text("01234567890123456789012345")
+    }
+    let baseline = draw(panel)
+    var sawDisplacement = false
+    for progress in [0.25, 0.38, 0.54, 0.67, 0.81] {
+      let frame = draw(panel.feedbackEffect(.ripple, progress: progress))
+      for (y, row) in frame.enumerated() {
+        for (x, cell) in row.enumerated() {
+          let original = baseline[y][x]
+          #expect(cell.spanWidth == original.spanWidth)
+          #expect(cell.continuationLeadX == original.continuationLeadX)
+          #expect(cell.hyperlink == original.hyperlink)
+          if original.hyperlink != nil || original.spanWidth != 1 {
+            #expect(cell.character == original.character)
+          } else if cell.character != original.character {
+            sawDisplacement = true
+            #expect(cell.character != " " && original.character != " ")
+          }
+        }
+      }
+    }
+    #expect(sawDisplacement)
+  }
+
+  @Test("Cyan and rose impressions separate above and below a linked label")
+  func echoes() {
+    let baseline = draw(label)
+    let y = baseline.firstIndex { $0.contains { $0.character == "S" } }!
+    let x = baseline[y].firstIndex { $0.character == "S" }!
+    let mid = draw(label.feedbackEffect(.chromaticEcho, progress: 0.5))
+    #expect(mid[y] == baseline[y])
+    let up = mid[y - 1][x - 5]
+    let down = mid[y + 1][x + 5]
+    #expect(up.character == "S" && down.character == "S")
+    #expect(up.style?.foregroundColor != down.style?.foregroundColor)
+    #expect(up.hyperlink == nil && down.hyperlink == nil)
+    #expect(mid[y - 1].contains { $0.character == "界" && $0.spanWidth == 2 })
+    for (row, cells) in mid.enumerated() where abs(row - y) > 1 {
+      #expect(cells == baseline[row])
+    }
+    let early = draw(label.feedbackEffect(.chromaticEcho, progress: 0.08))
+    #expect(early == draw(label.feedbackEffect(.chromaticEcho, progress: 0.92)))
+    #expect(early != mid)
+  }
+
+  @Test("Jelly gets shorter and wider, then taller and narrower about the same lower edge")
+  func jelly() {
+    let panel = VStack(alignment: .leading, spacing: 0) {
+      ForEach(0..<5, id: \.self) { _ in Text("ABCDEFGHIJKL") }
+    }
+    func footprint(_ frame: [[RasterCell]]) -> CellRect {
+      let rows = frame.indices.filter { y in frame[y].contains { $0.character != " " } }
+      let columns = frame[rows[0]].indices.filter { x in frame[rows[0]][x].character != " " }
+      return CellRect(
+        origin: .init(x: columns.first!, y: rows.first!),
+        size: .init(width: columns.count, height: rows.count))
+    }
+    let original = footprint(draw(panel))
+    let squash = footprint(draw(panel.feedbackEffect(.jelly, progress: 0.1)))
+    let stretch = footprint(draw(panel.feedbackEffect(.jelly, progress: 0.3)))
+    #expect(squash.size.width > original.size.width && squash.size.height < original.size.height)
+    #expect(stretch.size.width < original.size.width && stretch.size.height > original.size.height)
+    #expect(stretch.maxY == original.maxY && squash.maxY == original.maxY)
+    #expect(original.origin.x - squash.origin.x <= 4 && original.origin.y - stretch.origin.y <= 2)
+
+    for progress in [0.1, 0.30, 0.46, 0.63] {
+      let frame = draw(label.feedbackEffect(.jelly, progress: progress))
+      for row in frame {
+        for (x, cell) in row.enumerated() where cell.character == "界" {
+          #expect(cell.spanWidth == 2 && row[x + 1].continuationLeadX == x)
+        }
+      }
+    }
+  }
+
+  @Test("Nested rounded focus outlines travel into the margin while the original link stays intact")
+  func focusRings() {
+    let baseline = draw(label)
+    let y = baseline.firstIndex { $0.contains { $0.character == "S" } }!
+    let x = baseline[y].firstIndex { $0.character == "S" }!
+    let early = draw(label.feedbackEffect(.focusRings, progress: 0.08))
+    let double = draw(label.feedbackEffect(.focusRings, progress: 0.42))
+    func leftCrossings(_ frame: [[RasterCell]]) -> [Int] {
+      (0..<x).filter { frame[y][$0].character != " " }
+    }
+    let firstCrossings = leftCrossings(early)
+    let bothCrossings = leftCrossings(double)
+    #expect(!firstCrossings.isEmpty && !bothCrossings.isEmpty)
+    #expect((bothCrossings.first ?? x) < (firstCrossings.first ?? 0))
+    #expect(zip(bothCrossings, bothCrossings.dropFirst()).contains { $1 - $0 > 1 })
+    for frame in [early, double] {
+      for (row, cells) in frame.enumerated() {
+        for (column, cell) in cells.enumerated() {
+          if cell != baseline[row][column] {
+            let scalar = cell.character.unicodeScalars.first!.value
+            #expect((0x2801...0x28ff).contains(scalar))
+            #expect(cell.hyperlink == nil && baseline[row][column].hyperlink == nil)
+            #expect(abs(row - y) <= 4 && (x - 8..<x + 7 + 8).contains(column))
+          }
+        }
+      }
+    }
+  }
+
+  @Test("Feedback lights the same displayed ink and paper on normal and reverse-video cells")
+  func reverseVideo() throws {
+    func subject(reverse: Bool) -> some View {
+      ForeignSurface(payload: InkAndPaperFixture(reverse: reverse)).frame(width: 18, height: 9)
+    }
+    func displayed(_ cell: RasterCell) -> (ink: Color?, paper: Color?) {
+      let style = cell.style
+      return style?.emphasis.contains(.reverse) == true
+        ? (style?.backgroundColor, style?.foregroundColor)
+        : (style?.foregroundColor, style?.backgroundColor)
+    }
+    for (effect, progress): (FeedbackEffect, Double) in [
+      (.shine, 0.47), (.ripple, 0.23), (.sparkBurst(seed: 10), 0.13), (.chromaticEcho, 0.5),
+    ] {
+      let regular = draw(subject(reverse: false).feedbackEffect(effect, progress: progress))
+      let reverse = draw(subject(reverse: true).feedbackEffect(effect, progress: progress))
+      try #require(regular.map(\.count) == reverse.map(\.count))
+      var paperPoints: [CellPoint] = []
+      var repainted: [CellPoint] = []
+      for (y, row) in regular.enumerated() {
+        for (x, cell) in row.enumerated() {
+          let other = reverse[y][x]
+          let colors = displayed(cell)
+          #expect(cell.character == other.character)
+          #expect(colors == displayed(other))
+          let point = CellPoint(x: x, y: y)
+          if colors.paper == InkAndPaperFixture.paper { paperPoints.append(point) }
+          if cell.character != " " && colors.ink != InkAndPaperFixture.ink {
+            repainted.append(point)
+          }
+        }
+      }
+      #expect(!repainted.isEmpty)
+      if case .sparkBurst = effect {
+        // The outermost undisturbed spaces mark the original painted rectangle, even when
+        // the raster extends to include sparks beyond the subject.
+        let left = try #require(paperPoints.map(\.x).min())
+        let top = try #require(paperPoints.map(\.y).min())
+        let bounds = CellRect(origin: .init(x: left, y: top), size: .init(width: 18, height: 9))
+        let inside = repainted.filter(bounds.contains)
+        #expect(!inside.isEmpty)
+        for dot in inside {
+          #expect(displayed(regular[dot.y][dot.x]).paper == InkAndPaperFixture.paper)
+        }
+      }
+    }
+  }
+
+  @Test("Feedback returns the original raster at both ends")
+  func endpoints() {
+    let baseline = draw(label)
+    for effect: FeedbackEffect in [
+      .shine, .ripple, .sparkBurst(), .chromaticEcho, .jelly, .focusRings,
+    ] {
+      for frame in [0.0, 1.0, -.infinity, .infinity, .nan] {
+        #expect(draw(label.feedbackEffect(effect, progress: frame)) == baseline)
+      }
+    }
+  }
+}
+
+/// The two arrangements have identical display colors and opposite stored channels.
+private struct InkAndPaperFixture: ForeignSurfacePayload {
+  let grid: ForeignGrid
+  static let ink = Color(hexRGB: 0x804f28)
+  static let paper = Color(hexRGB: 0x192755)
+
+  init(reverse: Bool) {
+    let ink = Self.ink
+    let paper = Self.paper
+    let style = ResolvedTextStyle(
+      foregroundColor: reverse ? paper : ink, backgroundColor: reverse ? ink : paper,
+      emphasis: reverse ? [.reverse] : [])
+    var cells = Array(
+      repeating: Array(repeating: RasterCell(character: " ", style: style), count: 18), count: 9)
+    for (offset, letter) in "PING".enumerated() {
+      cells[4][7 + offset] = RasterCell(character: letter, style: style)
+    }
+    grid = ForeignGrid(size: .init(width: 18, height: 9), cells: cells)
+  }
+}

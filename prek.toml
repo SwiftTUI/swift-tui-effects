@@ -1,0 +1,25 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+default_install_hook_types = ["pre-commit", "commit-msg"]
+
+[[repos]]
+repo = "https://github.com/optional-dev/no-ai-coauthors"
+rev = "c5b3dd7d242c96d6a337f8355e80ebfd3284bb76" # 1.0.0
+hooks = [
+  { id = "no-ai-coauthors" },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "swift-format",
+    name = "run swift-format format",
+    entry = "swift format format -i --configuration .swift-format.json",
+    language = "system",
+    files = '.*\.swift$',
+    pass_filenames = true
+  },
+]
