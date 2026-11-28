@@ -14,7 +14,7 @@ cd swift-tui-effects
 swift run -c release effect-gallery
 ```
 
-Use **↑/↓** or click a catalog entry to select an effect. Each selection starts playing on the instrument stage. The gallery shows the Swift modifier for that sample and a live phase indicator.
+Use **↑/↓** or click a catalog entry to select an effect. Ripple opens on a still seating chart. The other selections start playing on the instrument stage. The gallery shows the Swift modifier for that sample and a live phase indicator.
 
 | Control | Action |
 | --- | --- |
@@ -23,6 +23,7 @@ Use **↑/↓** or click a catalog entry to select an effect. Each selection sta
 | Click or drag the phase track | Inspect a specific frame. |
 | **−/+** or click a speed | Choose playback speed from ¼× through 4×. |
 | **c** or click a curve | Choose linear, ease-in, ease-out or ease-in-out timing for feedback playback. Scrubbing always selects the indicated frame. |
+| **[ / ]**, then **, / .** | On Ripple, select a parameter, then decrease or increase it. **r** restores its defaults. The tuning row also accepts clicks. |
 | **q** | Quit. |
 
 The catalog scrolls with the wheel. On a narrow terminal the stage takes the full width and **↑/↓** still browse. Open one effect directly with `swift run effect-gallery spark-burst`, or list every name with `swift run effect-gallery --list`.
@@ -61,10 +62,38 @@ The initial trigger value establishes a baseline. Each observed change starts a 
 | --- | --- |
 | `.shine` | A narrow blue-edged, warm glint sweeps diagonally across the existing paint. |
 | `.sparkBurst(seed:)` | Colored Braille sparks rise and fall around the control. Allow a few rows of clearance above a small subject. |
-| `.ripple` | A bright ring travels out from the center, compressing and stretching the lettering along its crest. |
+| `.ripple` | A pressure pulse sends out a train of circular crests. Their slopes bend the subject and catch directional highlights. |
 | `.chromaticEcho` | Colored glyph afterimages split away from the subject and recede. |
 | `.jelly` | The subject squashes and rebounds like an elastic stamp. |
 | `.focusRings` | Rounded outlines travel outward from the subject. The trigger lets you mark a confirmation or a focus change. |
+
+### Tune the water ripple
+
+Run `swift run -c release effect-gallery ripple`. Click a seat to reserve it and launch a ripple from the click. The reservation slides and fades into place. Click the same seat again to release it, or press **Space** to repeat the interaction at the current origin. When the pulse passes, the labels and seat edges settle back into their ordinary positions. Use **←/→** to hold an intermediate frame while you tune. Gallery settings last for the session.
+
+Use the same settings with either feedback overload. The shared defaults live in [RippleConfiguration.swift](Sources/SwiftTUIEffects/RippleConfiguration.swift).
+
+```swift
+var settings = RippleConfiguration()
+settings.origin = .center
+settings.depth = 10
+settings.lightAzimuth = 315
+settings.roughness = 0.24
+
+// Apply to a view whose children can insert or remove with their own transitions.
+seatMap.feedbackEffect(.ripple(settings), trigger: reservationID)
+```
+
+| Input | Effect |
+| --- | --- |
+| `origin`, `duration` | Impact location in unit coordinates and rest-to-rest playback time. Fixed progress can be scrubbed independently of duration. |
+| `amplitude`, `wavelength` | Launch height and crest spacing in terminal column widths. Cell pixel metrics keep the rings circular across rows and columns. |
+| `wake`, `dispersion` | Width of the trailing envelope in wavelengths and how much faster the crests travel than the envelope. |
+| `damping` | Additional amplitude lost with distance, beyond the spreading of the circular wave. |
+| `depth` | Distance to the content below the water, in column widths. Greater depth bends the view farther. Set to zero to inspect the light alone. |
+| `lightAzimuth`, `lightElevation` | Direction toward the lamp, clockwise from screen right, and its angle above the surface. Both use degrees. |
+| `specular`, `roughness` | Highlight strength and width. Lower roughness concentrates the reflected light into tighter arcs. |
+| `shading`, `lightColor` | Strength of the broad shading and the color of the lamp. Set shading and specular strength to zero to inspect refraction alone. |
 
 ## Ambient effects
 

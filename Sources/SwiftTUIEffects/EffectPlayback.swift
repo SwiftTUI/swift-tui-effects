@@ -6,8 +6,10 @@ public enum FeedbackEffect: Equatable, Sendable {
   case shine
   /// A fountain of seeded Braille sparks bursts around the subject.
   case sparkBurst(seed: UInt64 = 1)
-  /// An expanding ring refracts and lights the subject.
-  case ripple
+  /// A pressure pulse refracts the subject and reflects light off its moving slopes.
+  case ripple(RippleConfiguration)
+  /// A centered ripple with the default wave, water depth and lighting.
+  public static var ripple: Self { .ripple(RippleConfiguration()) }
   /// Colored copies of the subject briefly separate and reunite.
   case chromaticEcho
   /// The subject squashes and springs back into shape.
@@ -19,7 +21,7 @@ public enum FeedbackEffect: Equatable, Sendable {
     switch self {
     case .shine: .milliseconds(700)
     case .sparkBurst: .milliseconds(900)
-    case .ripple: .milliseconds(800)
+    case .ripple(let configuration): configuration.playbackDuration
     case .chromaticEcho: .milliseconds(600)
     case .jelly: .milliseconds(850)
     case .focusRings: .milliseconds(950)
@@ -31,7 +33,7 @@ public enum FeedbackEffect: Equatable, Sendable {
     case .shine, .sparkBurst, .focusRings: .zero
     case .chromaticEcho: .cells(x: 5, y: 1)
     case .jelly: .cells(x: 4, y: 2)
-    case .ripple: .cells(x: 2, y: 1)
+    case .ripple(let configuration): configuration.sampleOffset
     }
   }
 

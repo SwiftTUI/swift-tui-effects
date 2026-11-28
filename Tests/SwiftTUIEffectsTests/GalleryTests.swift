@@ -85,6 +85,46 @@ struct GalleryTests {
     #expect(terminal.lines.contains { $0.contains(".ripple") })
   }
 
+  @Test("The seat map starts flat, tuning preserves rest, and a seat can enter and leave")
+  func rippleStage() throws {
+    let terminal = try Terminal(size: .init(width: 80, height: 24)) {
+      GalleryScreen(initial: .ripple)
+    }
+    defer { terminal.shutdown() }
+    func shows(_ text: String) -> Bool { terminal.lines.contains { $0.contains(text) } }
+    let seatRow = try #require(terminal.lines.firstIndex { $0.contains("A1") })
+    let baseline = terminal.frame.cells[seatRow]
+    #expect(shows("STOPPED") && shows("0%"))
+    try terminal.press(KeyPress(.character(".")))
+    #expect(shows("STOPPED") && terminal.frame.cells[seatRow] == baseline)
+    try terminal.press(KeyPress(.character("]")))
+    #expect(shows("Wavelength"))
+    try terminal.press(KeyPress(.character("r")))
+    try click("A1", in: terminal)
+    #expect(shows("PLAYING"))
+    // Hold the endpoint so the reservation transition can settle independently.
+    let trackRow = try #require(terminal.lines.firstIndex { $0.contains("PHASE") })
+    let end = try #require(
+      terminal.frame.cells[trackRow].lastIndex { "━●─".contains($0.character) })
+    func holdEndpoint() throws {
+      let point = Point(x: Double(end), y: Double(trackRow))
+      try terminal.send(MouseEvent(kind: .down(.primary), location: point))
+      try terminal.send(MouseEvent(kind: .up(.primary), location: point))
+      try terminal.advance(by: .milliseconds(400))
+    }
+    try holdEndpoint()
+    #expect(shows("100%") && shows("✓ A1"))
+    try terminal.press(KeyPress(.space))
+    try holdEndpoint()
+    #expect(!shows("✓ A1"))
+    #expect(terminal.frame.cells[seatRow] == baseline)
+    for _ in 0..<10 { try terminal.press(KeyPress(.arrowLeft)) }
+    let refracted = terminal.frame.cells[seatRow]
+    #expect(refracted != baseline)
+    try terminal.press(KeyPress(.character(".")))
+    #expect(shows("50%") && terminal.frame.cells[seatRow] != refracted)
+  }
+
   @Test("A small terminal keeps the stage, scrubber and browse keys")
   func narrow() throws {
     let terminal = try gallery(width: 46, height: 16)

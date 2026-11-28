@@ -47,11 +47,12 @@ private struct Transport {
   var anchor = MonotonicInstant.now()
   var cursor = 0.0
 
-  func position(at instant: MonotonicInstant, for entry: GalleryEffect) -> Double {
+  func position(at instant: MonotonicInstant, for playback: GalleryEffect.Playback) -> Double {
     guard mode == .playing else { return cursor }
     let elapsed = max(0, anchor.duration(to: instant).totalSeconds)
-    let value = cursor + elapsed * Self.speeds[speedIndex] / entry.seconds
-    return entry.isAmbient ? value - value.rounded(.down) : min(1, value)
+    let value = cursor + elapsed * Self.speeds[speedIndex] / playback.seconds
+    if case .ambient = playback { return value - value.rounded(.down) }
+    return min(1, value)
   }
 
   mutating func set(_ mode: TransportMode, at value: Double, now: MonotonicInstant = .now()) {
@@ -63,18 +64,26 @@ private struct Transport {
 
 struct GalleryScreen: View {
   @Environment(\.terminalSize) private var size
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var selection: GalleryEffect
-  @State private var transport = Transport()
+  @State private var transport: Transport
   @State private var timing: Timing = .linear
   @State private var listTop: Int?
+  @State private var reservedSeat: CellPoint?
+  @State private var water = RippleConfiguration()
+  @State private var dialIndex = 0
 
+  private static let stageSpace = "effect-stage"
   private static let listSpace = "effect-catalog"
   private let railWidth = 19
 
   init(initial: GalleryEffect) {
     _selection = State(initialValue: initial)
+    _transport = State(initialValue: Transport(mode: initial == .ripple ? .stopped : .playing))
   }
 
+  private var playback: GalleryEffect.Playback { selection.playback(ripple: water) }
+  private var dial: RippleDial { RippleDial.all[dialIndex] }
   private var index: Int { GalleryEffect.allCases.firstIndex(of: selection) ?? 0 }
   private var width: Int { max(1, size.width - 2) }
   private var hasRail: Bool { width >= 64 }
@@ -125,6 +134,11 @@ struct GalleryScreen: View {
       case .character("-"), .character("_"): changeSpeed(transport.speedIndex - 1)
       case .character("+"), .character("="): changeSpeed(transport.speedIndex + 1)
       case .character("c") where !selection.isAmbient: timing = timing.next
+      case .character("[") where selection == .ripple: selectDial(-1)
+      case .character("]") where selection == .ripple: selectDial(1)
+      case .character(",") where selection == .ripple: tune(-1)
+      case .character(".") where selection == .ripple: tune(1)
+      case .character("r") where selection == .ripple: resetWater()
       case .space: play()
       default: return .ignored
       }
@@ -167,13 +181,17 @@ struct GalleryScreen: View {
     .background(Station.plate)
   }
 
+  private var code: [String] { selection.modifierLines(width: paneWidth) }
+  private var captionRows: Int { roomy ? (selection.caption.count > paneWidth ? 2 : 1) : 0 }
+  private var stageHeight: Int {
+    max(
+      1,
+      mainHeight - 3 - code.count - captionRows - (selection.isAmbient ? 0 : 1)
+        - (selection == .ripple ? 1 : 0))
+  }
+
   private var instrument: some View {
-    let code = selection.modifierLines(width: paneWidth)
-    let codeRows = code.count
-    let captionRows = roomy ? (selection.caption.count > paneWidth ? 2 : 1) : 0
-    let stageHeight = max(
-      1, mainHeight - 3 - codeRows - captionRows - (selection.isAmbient ? 0 : 1))
-    return VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 1) {
         Text(selection.title).bold().foregroundStyle(Station.pale)
         Spacer(minLength: 1)
@@ -184,51 +202,69 @@ struct GalleryScreen: View {
           .frame(width: paneWidth, height: captionRows, alignment: .topLeading)
       }
       TimelineView(.animation(paused: transport.mode != .playing)) { tick in
-        let position = transport.position(at: tick.instant, for: selection)
+        let position = transport.position(at: tick.instant, for: playback)
         let sampled = sample(position)
         let draws =
           transport.mode == .held || (transport.mode == .playing && tick.cadence == .normal)
         let phase = draws ? sampled : .nan
         VStack(alignment: .leading, spacing: 0) {
-          stage(height: stageHeight, phase: phase)
+          stage(phase: phase)
           Text(code.joined(separator: "\n")).foregroundStyle(Station.mint)
-            .frame(width: paneWidth, height: codeRows, alignment: .topLeading)
+            .frame(width: paneWidth, height: code.count, alignment: .topLeading)
           phaseSlider(at: sampled)
         }
         .onChange(of: !selection.isAmbient && position >= 1 && transport.mode == .playing) {
           _, finished in
-          if finished { transport.set(.held, at: 1) }
+          if finished { transport.set(selection == .ripple ? .stopped : .held, at: 1) }
         }
       }
       speedBar
       if !selection.isAmbient { timingBar }
+      if selection == .ripple { rippleBar }
     }.frame(width: paneWidth, height: mainHeight, alignment: .topLeading)
   }
 
-  private func stage(height: Int, phase: Double) -> some View {
+  private var card: SignalCard {
+    let height = stageHeight
     let margin = paneWidth >= 32 ? 5 : 1
-    let cardWidth = max(1, min(62, paneWidth - 2 * margin))
-    let cardHeight = max(1, min(15, height - (height >= 12 ? 4 : 2)))
-    let card = SignalCard(effect: selection, width: cardWidth, height: cardHeight)
+    let cardWidth =
+      selection == .ripple ? max(1, paneWidth - 2) : max(1, min(62, paneWidth - 2 * margin))
+    let cardHeight =
+      selection == .ripple ? max(1, height - 2) : max(1, min(15, height - (height >= 12 ? 4 : 2)))
+    return SignalCard(
+      effect: selection, width: cardWidth, height: cardHeight, reservedSeat: reservedSeat)
+  }
+
+  private func stage(phase: Double) -> some View {
+    let card = self.card
     return ZStack {
-      switch selection.playback {
+      switch playback {
       case .ambient(.caustics):
         ZStack {
           card
           Text(" ◉ BUOY 7 ").bold()
             .foregroundStyle(Station.pale).background(Station.plate)
-            .frame(width: cardWidth, height: cardHeight)
+            .frame(width: card.width, height: card.height)
             .ambientEffect(.caustics, phase: phase)
         }
       case .ambient(let effect): card.ambientEffect(effect, phase: phase)
       case .feedback(let effect): card.feedbackEffect(effect, progress: phase)
       }
     }
-    .frame(width: paneWidth, height: height)
+    .frame(width: paneWidth, height: stageHeight)
     .background(Station.field)
     .border(Station.edge, style: .single)
     .clipped()
-    .onTapGesture { play() }
+    .coordinateSpace(.named(Self.stageSpace))
+    .gesture(
+      SpatialTapGesture(coordinateSpace: .named(Self.stageSpace)).onEnded { tap in
+        if selection == .ripple {
+          let x = min(1, max(0, (tap.location.x - 0.5) / Double(card.width)))
+          let y = min(1, max(0, (tap.location.y - 0.5) / Double(card.height)))
+          water.origin = UnitPoint(x: x, y: y)
+        }
+        play()
+      })
   }
 
   private func phaseSlider(at position: Double) -> some View {
@@ -273,6 +309,39 @@ struct GalleryScreen: View {
     }.frame(width: paneWidth, alignment: .leading)
   }
 
+  private var rippleBar: some View {
+    HStack(spacing: 1) {
+      if paneWidth >= 42 { Text("TUNE").foregroundStyle(Station.muted) }
+      Text("[").onTapGesture { selectDial(-1) }
+      Text(dial.name).foregroundStyle(Station.pale)
+      Text("]").onTapGesture { selectDial(1) }
+      Text(dial.value(in: water)).foregroundStyle(Station.copper)
+      Text(paneWidth >= 36 ? ", less" : ",−").onTapGesture { tune(-1) }
+      Text(paneWidth >= 36 ? ". more" : ".+").onTapGesture { tune(1) }
+      Text("r reset").foregroundStyle(Station.muted).onTapGesture { resetWater() }
+    }.foregroundStyle(Station.mint).frame(width: paneWidth, alignment: .leading)
+  }
+
+  private func selectDial(_ step: Int) {
+    dialIndex = (dialIndex + step + RippleDial.all.count) % RippleDial.all.count
+  }
+
+  private func reanchorPlayback() {
+    if transport.mode == .playing {
+      transport.set(.playing, at: transport.position(at: .now(), for: playback))
+    }
+  }
+
+  private func tune(_ step: Int) {
+    reanchorPlayback()
+    dial.adjust(&water, by: step)
+  }
+
+  private func resetWater() {
+    reanchorPlayback()
+    water = RippleConfiguration()
+  }
+
   private func sample(_ position: Double) -> Double {
     selection.isAmbient || transport.mode != .playing ? position : timing.sample(position)
   }
@@ -310,11 +379,22 @@ struct GalleryScreen: View {
     selection = entry
     let row = GalleryEffect.allCases.firstIndex(of: entry) ?? 0
     listTop = row < top ? row : max(top, row - listHeight + 1)
-    transport.set(.playing, at: 0)
+    transport.set(entry == .ripple ? .stopped : .playing, at: 0)
   }
 
   private func play() {
-    let position = transport.position(at: .now(), for: selection)
+    if selection == .ripple {
+      let seat = card.seatMap.seat(at: water.origin)
+      let next = reservedSeat == seat ? nil : seat
+      withAnimation(reduceMotion ? nil : .easeOut(duration: .milliseconds(320))) {
+        reservedSeat = next
+      }
+      if reduceMotion {
+        transport.set(.stopped, at: 1)
+        return
+      }
+    }
+    let position = transport.position(at: .now(), for: playback)
     if selection.isAmbient && transport.mode == .playing {
       transport.set(.stopped, at: position)
     } else {
@@ -323,14 +403,14 @@ struct GalleryScreen: View {
   }
 
   private func scrub(by delta: Double) {
-    let position = sample(transport.position(at: .now(), for: selection))
+    let position = sample(transport.position(at: .now(), for: playback))
     transport.set(.held, at: position + delta)
   }
 
   private func changeSpeed(_ index: Int) {
     let choice = min(Transport.speeds.count - 1, max(0, index))
     guard choice != transport.speedIndex else { return }
-    transport.set(transport.mode, at: transport.position(at: .now(), for: selection))
+    transport.set(transport.mode, at: transport.position(at: .now(), for: playback))
     transport.speedIndex = choice
   }
 }

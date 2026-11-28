@@ -98,6 +98,76 @@ struct FeedbackShaderTests {
     #expect(sawDisplacement)
   }
 
+  @Test("Specular arcs follow the expanding slope and mirror when the lamp moves")
+  func rippleReflection() throws {
+    let paper = Color(hexRGB: 0x30484e)
+    let board = Text(" ").frame(width: 41, height: 17).background(paper)
+    func litColumns(_ phase: Double, azimuth: Double) -> [Int] {
+      var water = RippleConfiguration()
+      water.depth = 0
+      water.shading = 0
+      water.lightAzimuth = azimuth
+      let cells = DefaultRenderer().render(
+        board.feedbackEffect(.ripple(water), progress: phase),
+        proposal: .init(width: 41, height: 17)
+      ).rasterSurface.cells
+      return cells[8].indices.filter { (cells[8][$0].style?.backgroundColor?.red ?? 0) > 0.48 }
+    }
+    let early = litColumns(0.16, azimuth: 0)
+    let late = litColumns(0.56, azimuth: 0)
+    let left = litColumns(0.56, azimuth: 180)
+    try #require(!early.isEmpty && !late.isEmpty)
+    #expect(late.map { abs($0 - 20) }.max()! > early.map { abs($0 - 20) }.max()!)
+    #expect(late == left.reversed().map { 40 - $0 })
+    #expect(left != late)
+  }
+
+  @Test("Depth bends painted edges on its own and a flat or idle ripple restores the subject")
+  func rippleRefraction() {
+    let board = HStack(spacing: 0) {
+      ForEach(0..<6, id: \.self) { column in
+        Text(" ").frame(width: 5, height: 9)
+          .background(column.isMultiple(of: 2) ? Color.blue : Color.green)
+      }
+    }
+    let plain = draw(board)
+    var water = RippleConfiguration()
+    water.shading = 0
+    water.specular = 0
+    water.origin = .leading
+    water.depth = 0
+    #expect(draw(board.feedbackEffect(.ripple(water), progress: 0.35)) == plain)
+    water.depth = 18
+    let bent = draw(board.feedbackEffect(.ripple(water), progress: 0.35))
+    let colors = Set(plain.flatMap { $0.compactMap { $0.style?.backgroundColor } })
+    #expect(
+      bent.flatMap { $0.compactMap { $0.style?.backgroundColor } }.contains { !colors.contains($0) }
+    )
+    #expect(draw(board.feedbackEffect(.ripple(water), progress: 1)) == plain)
+    #expect(
+      draw(
+        board.feedbackEffect(.ripple(water), progress: 0.35)
+          .environment(\.accessibilityReduceMotion, true)) == plain)
+    water.amplitude = 0
+    #expect(draw(board.feedbackEffect(.ripple(water), progress: 0.35)) == plain)
+  }
+
+  @Test("Nonfinite tuning falls back to the default wave and finite inputs stay bounded")
+  func rippleInputs() {
+    let board = Text("ABCDEFGHIJKLMN").padding(2).background(.blue)
+    var water = RippleConfiguration()
+    water.depth = .infinity
+    water.amplitude = .nan
+    water.lightAzimuth = -.infinity
+    water.origin = .init(x: .nan, y: .nan)
+    #expect(
+      draw(board.feedbackEffect(.ripple(water), progress: 0.28))
+        == draw(board.feedbackEffect(.ripple, progress: 0.28)))
+    water.amplitude = -100
+    water.depth = .greatestFiniteMagnitude
+    #expect(draw(board.feedbackEffect(.ripple(water), progress: 0.28)) == draw(board))
+  }
+
   @Test("Cyan and rose impressions separate above and below a linked label")
   func echoes() {
     let baseline = draw(label)

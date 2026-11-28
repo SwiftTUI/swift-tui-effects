@@ -12,8 +12,8 @@ extension FeedbackEffect {
       CellLayerShader(FocusRings(progress: progress)).drawing(in: .outset(x: 8, y: 4))
     case .shine:
       CellLayerShader(Shine(progress: progress))
-    case .ripple:
-      CellLayerShader(Ripple(progress: progress))
+    case .ripple(let configuration):
+      CellLayerShader(WaterRipple(configuration: configuration, progress: progress))
     case .sparkBurst(let seed):
       CellLayerShader.region(SparkBurst(seed: seed, progress: progress))
         .drawing(in: .outset(x: 5, y: 4))
@@ -47,42 +47,9 @@ private struct Shine: CellLayerKernel {
   }
 }
 
-private struct Ripple: CellLayerKernel {
-  let progress: Double
-  private static let crest = Color(hexRGB: 0xadefff)
-
-  func shade(at point: CellPoint, in source: CellLayer, context: CellEffectContext) -> CellSample {
-    let original = source.sample(at: point)
-    guard progress > 0, progress < 1, case .glyph(var glyph) = original else { return original }
-    let bounds = context.sourceBounds
-    let aspect = context.cellPixelMetrics.aspectRatio
-    let x = Double(point.x - bounds.origin.x) + 0.5 - Double(bounds.size.width) / 2
-    let y = (Double(point.y - bounds.origin.y) + 0.5 - Double(bounds.size.height) / 2) * aspect
-    let distance = hypot(x, y)
-    let radius = hypot(Double(bounds.size.width), Double(bounds.size.height) * aspect) / 2
-    let band = min(5, max(1.5, radius * 0.35))
-    let offset = (distance - (progress * (radius + 2 * band) - band)) / band
-    guard abs(offset) < 1 else { return original }
-
-    // Opposing slopes of the same crest compress and stretch the reflected text.
-    let envelope = 1 - offset * offset
-    let slope = envelope * sin(.pi * offset)
-    if distance > 0, glyph.width == 1, glyph.link == nil {
-      let dx = Int((2 * slope * x / distance).rounded())
-      let dy = Int((slope * y / distance).rounded())
-      let sampled = source.sample(at: .init(x: point.x - dx, y: point.y - dy))
-      if case .glyph(let neighbor) = sampled, neighbor.width == 1, neighbor.link == nil {
-        glyph = neighbor
-      }
-    }
-    glyph.illuminate(with: Self.crest, ink: 0.6 * envelope * envelope, in: context)
-    return .glyph(glyph)
-  }
-}
-
 extension CellGlyph {
   /// Light the displayed ink, including reverse video. Keep transparent paper transparent.
-  fileprivate mutating func illuminate(
+  mutating func illuminate(
     with light: Color, ink: Double, paper: Double = 0, in context: CellEffectContext
   ) {
     let reversed = emphasis.contains(.reverse)

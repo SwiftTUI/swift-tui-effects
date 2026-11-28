@@ -49,7 +49,7 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case feedback(FeedbackEffect)
   }
 
-  var playback: Playback {
+  func playback(ripple: RippleConfiguration = .init()) -> Playback {
     switch self {
     case .aurora: .ambient(.aurora)
     case .radar: .ambient(.radar)
@@ -66,14 +66,14 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .chromaticEcho: .feedback(.chromaticEcho)
     case .jelly: .feedback(.jelly)
     case .focusRings: .feedback(.focusRings)
-    case .ripple: .feedback(.ripple)
+    case .ripple: .feedback(.ripple(ripple))
     }
   }
 
   var title: String { rawValue.replacingOccurrences(of: "-", with: " ").capitalized }
 
   var isAmbient: Bool {
-    if case .ambient = playback { return true }
+    if case .ambient = playback() { return true }
     return false
   }
 
@@ -94,24 +94,27 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .halftone: "A moving dot screen resolves the strip into ink."
     case .shine: "A glint travels across the signal card."
     case .sparkBurst: "A fountain of sparks arcs above the fix."
-    case .ripple: "A pressure wave bends the contour lines."
+    case .ripple: "Click a seat to reserve or release it."
+    }
+  }
+}
+
+extension GalleryEffect.Playback {
+  var seconds: Double {
+    switch self {
+    case .ambient(let effect): effect.period.totalSeconds
+    case .feedback(let effect): effect.duration.totalSeconds
     }
   }
 }
 
 extension GalleryEffect {
-  var seconds: Double {
-    switch playback {
-    case .ambient(let effect): effect.period.totalSeconds
-    case .feedback(let effect): effect.duration.totalSeconds
-    }
-  }
-
   var member: String {
     let words = rawValue.split(separator: "-")
     let name = String(words[0]) + words.dropFirst().map { $0.capitalized }.joined()
     switch self {
     case .constellation, .rain, .fire, .stainedGlass: return ".\(name)(seed: 11)"
+    case .ripple: return ".ripple(settings)"
     case .sparkBurst: return ".\(name)(seed: 17)"
     default: return ".\(name)"
     }

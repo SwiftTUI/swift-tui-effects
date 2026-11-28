@@ -4,6 +4,9 @@ struct SignalCard: View {
   let effect: GalleryEffect
   let width: Int
   let height: Int
+  var reservedSeat: CellPoint?
+
+  var seatMap: SeatMap { SeatMap(width: width, height: height, reservation: reservedSeat) }
 
   var body: some View {
     let compact = effect == .sparkBurst || effect == .focusRings
@@ -43,7 +46,9 @@ struct SignalCard: View {
           }
         }
         Text("K  90 · 70 · 50 · 30 · 10")
-      case .ripple, .caustics:
+      case .ripple:
+        seatMap
+      case .caustics:
         Text("───╮   ╭──────╮   ╭─────")
         Text("─╮ ╰───╯ ╭──╮ ╰───╯ ╭───")
         Text(" ╰───────╯  ╰───────╯   ")
