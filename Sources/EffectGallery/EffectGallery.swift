@@ -94,7 +94,7 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .halftone: "A moving dot screen resolves the strip into ink."
     case .shine: "A glint travels across the signal card."
     case .sparkBurst: "A fountain of sparks arcs above the fix."
-    case .ripple: "Click a seat to reserve or release it."
+    case .ripple: "Tap seats in succession to cross their ripples."
     }
   }
 }
@@ -122,7 +122,12 @@ extension GalleryEffect {
 
   func modifierLines(width: Int) -> [String] {
     let call = isAmbient ? ".ambientEffect(" : ".feedbackEffect("
-    let sample = isAmbient ? "phase: phase)" : "progress: progress)"
+    let sample =
+      switch playback() {
+      case .ambient: "phase: phase)"
+      case .feedback(.ripple): "trigger: dropCount)"
+      case .feedback: "progress: progress)"
+      }
     let first = call + member + ","
     if first.count + sample.count + 1 <= width { return [first + " " + sample] }
     if first.count <= width { return [first, "  " + sample] }

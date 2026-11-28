@@ -47,10 +47,12 @@ private struct Transport {
   var anchor = MonotonicInstant.now()
   var cursor = 0.0
 
-  func position(at instant: MonotonicInstant, for playback: GalleryEffect.Playback) -> Double {
+  func position(
+    at instant: MonotonicInstant, for playback: GalleryEffect.Playback, duration: Double
+  ) -> Double {
     guard mode == .playing else { return cursor }
     let elapsed = max(0, anchor.duration(to: instant).totalSeconds)
-    let value = cursor + elapsed * Self.speeds[speedIndex] / playback.seconds
+    let value = cursor + elapsed * Self.speeds[speedIndex] / duration
     if case .ambient = playback { return value - value.rounded(.down) }
     return min(1, value)
   }
@@ -71,6 +73,7 @@ struct GalleryScreen: View {
   @State private var listTop: Int?
   @State private var reservedSeat: CellPoint?
   @State private var water = RippleConfiguration()
+  @State private var ripples = RippleTimeline()
   @State private var dialIndex = 0
 
   private static let stageSpace = "effect-stage"
@@ -83,6 +86,12 @@ struct GalleryScreen: View {
   }
 
   private var playback: GalleryEffect.Playback { selection.playback(ripple: water) }
+  private func position(at now: MonotonicInstant = .now()) -> Double {
+    let seconds =
+      selection == .ripple && !ripples.isEmpty ? ripples.duration.totalSeconds : playback.seconds
+    return transport.position(at: now, for: playback, duration: seconds)
+  }
+
   private var dial: RippleDial { RippleDial.all[dialIndex] }
   private var index: Int { GalleryEffect.allCases.firstIndex(of: selection) ?? 0 }
   private var width: Int { max(1, size.width - 2) }
@@ -202,13 +211,13 @@ struct GalleryScreen: View {
           .frame(width: paneWidth, height: captionRows, alignment: .topLeading)
       }
       TimelineView(.animation(paused: transport.mode != .playing)) { tick in
-        let position = transport.position(at: tick.instant, for: playback)
-        let sampled = sample(position)
+        let position = self.position(at: tick.instant)
+        let sampled = displayedPosition(position)
         let draws =
           transport.mode == .held || (transport.mode == .playing && tick.cadence == .normal)
         let phase = draws ? sampled : .nan
         VStack(alignment: .leading, spacing: 0) {
-          stage(phase: phase)
+          stage(phase: phase, ripplePosition: draws ? position : .nan)
           Text(code.joined(separator: "\n")).foregroundStyle(Station.mint)
             .frame(width: paneWidth, height: code.count, alignment: .topLeading)
           phaseSlider(at: sampled)
@@ -235,7 +244,7 @@ struct GalleryScreen: View {
       effect: selection, width: cardWidth, height: cardHeight, reservedSeat: reservedSeat)
   }
 
-  private func stage(phase: Double) -> some View {
+  private func stage(phase: Double, ripplePosition: Double) -> some View {
     let card = self.card
     return ZStack {
       switch playback {
@@ -248,6 +257,10 @@ struct GalleryScreen: View {
             .ambientEffect(.caustics, phase: phase)
         }
       case .ambient(let effect): card.ambientEffect(effect, phase: phase)
+      case .feedback(.ripple(let surface)):
+        ripples.frame(for: card, surface: surface, position: ripplePosition) { age in
+          ripples.count > 1 ? timing.sample(age) : sample(age)
+        }
       case .feedback(let effect): card.feedbackEffect(effect, progress: phase)
       }
     }
@@ -326,24 +339,35 @@ struct GalleryScreen: View {
     dialIndex = (dialIndex + step + RippleDial.all.count) % RippleDial.all.count
   }
 
-  private func reanchorPlayback() {
-    if transport.mode == .playing {
-      transport.set(.playing, at: transport.position(at: .now(), for: playback))
-    }
-  }
-
   private func tune(_ step: Int) {
-    reanchorPlayback()
-    dial.adjust(&water, by: step)
+    editWater { dial.adjust(&$0, by: step) }
   }
 
   private func resetWater() {
-    reanchorPlayback()
-    water = RippleConfiguration()
+    editWater { $0 = RippleConfiguration() }
+  }
+
+  private func editWater(_ change: (inout RippleConfiguration) -> Void) {
+    let now = MonotonicInstant.now()
+    let cursor = position(at: now)
+    let instant = ripples.instant(at: cursor)
+    change(&water)
+    ripples.retuneLatest(water)
+    // Changing the last drop's duration must preserve the age of earlier waves.
+    if transport.mode != .stopped {
+      transport.set(
+        transport.mode, at: ripples.count > 1 ? ripples.position(at: instant) : cursor, now: now)
+    }
   }
 
   private func sample(_ position: Double) -> Double {
     selection.isAmbient || transport.mode != .playing ? position : timing.sample(position)
+  }
+
+  // A burst's slider measures time across the surviving drops. Easing belongs to
+  // each individual wave so adding a later one cannot move an earlier crest.
+  private func displayedPosition(_ position: Double) -> Double {
+    selection == .ripple && ripples.count > 1 ? position : sample(position)
   }
 
   private var statusLabel: String {
@@ -377,6 +401,7 @@ struct GalleryScreen: View {
   private func select(_ entry: GalleryEffect) {
     let top = topRow
     selection = entry
+    ripples = RippleTimeline()
     let row = GalleryEffect.allCases.firstIndex(of: entry) ?? 0
     listTop = row < top ? row : max(top, row - listHeight + 1)
     transport.set(entry == .ripple ? .stopped : .playing, at: 0)
@@ -390,11 +415,18 @@ struct GalleryScreen: View {
         reservedSeat = next
       }
       if reduceMotion {
+        ripples = RippleTimeline()
         transport.set(.stopped, at: 1)
         return
       }
+      let now = MonotonicInstant.now()
+      if transport.mode != .playing { ripples = RippleTimeline() }
+      let instant = ripples.instant(at: position(at: now))
+      ripples.launch(water, at: instant)
+      transport.set(.playing, at: ripples.position(at: instant), now: now)
+      return
     }
-    let position = transport.position(at: .now(), for: playback)
+    let position = position()
     if selection.isAmbient && transport.mode == .playing {
       transport.set(.stopped, at: position)
     } else {
@@ -403,14 +435,14 @@ struct GalleryScreen: View {
   }
 
   private func scrub(by delta: Double) {
-    let position = sample(transport.position(at: .now(), for: playback))
+    let position = displayedPosition(position())
     transport.set(.held, at: position + delta)
   }
 
   private func changeSpeed(_ index: Int) {
     let choice = min(Transport.speeds.count - 1, max(0, index))
     guard choice != transport.speedIndex else { return }
-    transport.set(transport.mode, at: transport.position(at: .now(), for: playback))
+    transport.set(transport.mode, at: position())
     transport.speedIndex = choice
   }
 }

@@ -1,22 +1,70 @@
 import Foundation
 import SwiftTUIViews
 
-/// A radial wave packet on a height field, observed straight down through air.
+/// One wave packet sampled at a specific age. The slope of the height field
+/// is a vector so disturbances from different origins can interfere.
+struct RippleWave: Equatable, Sendable {
+  let origin: UnitPoint
+  let progress: Double
+  let wavelength: Double
+  let wake: Double
+  let dispersion: Double
+  let damping: Double
+  let gain: Double
+
+  init(_ configuration: RippleConfiguration, progress: Double) {
+    let water = configuration.resolved
+    origin = water.origin
+    wavelength = water.wavelength
+    wake = water.wake
+    dispersion = water.dispersion
+    damping = water.damping
+    self.progress = progress
+    func fade(_ value: Double) -> Double {
+      let t = min(1, max(0, value))
+      return t * t * (3 - 2 * t)
+    }
+    gain = water.amplitude * fade(progress / 0.07) * fade((1 - progress) / 0.18)
+  }
+
+  func slope(at point: SIMD2<Double>, size: SIMD2<Double>) -> SIMD2<Double> {
+    let center = SIMD2(origin.x, origin.y) * size
+    let delta = point - center
+    let reach = hypot(max(center.x, size.x - center.x), max(center.y, size.y - center.y))
+    let radius = progress * (reach + 0.65 * wavelength)
+    // A finite-size impact has a horizontal tangent at the origin.
+    let core = 0.16 * wavelength
+    let distance = sqrt(delta.x * delta.x + delta.y * delta.y + core * core)
+    let offset = distance - core - radius
+    let sigma = wavelength * (offset > 0 ? 0.44 : wake)
+    let z = offset / sigma
+    guard abs(z) < 3.5 else { return .zero }
+
+    // Differentiate both the envelope and carrier of h = A exp(-z²/2) cos(phase).
+    let travel = radius / wavelength
+    let amplitude = gain * exp(-0.5 * z * z - damping * travel) / sqrt(1 + 0.32 * travel)
+    let k = 2 * Double.pi / wavelength
+    let phase = k * (offset - dispersion * radius)
+    let derivative = -amplitude * (k * sin(phase) + z / sigma * cos(phase))
+    return derivative * delta / distance
+  }
+}
+
+/// One water surface and light for all the disturbances on a mounted view.
 struct WaterRipple: CellLayerKernel {
   let configuration: RippleConfiguration
-  let progress: Double
+  let waves: [RippleWave]
   private let lightX: Double
   private let lightY: Double
   private let lightZ: Double
   private let halfVectorLength: Double
   private let gloss: Double
   private let flatReflection: Double
-  private let gain: Double
 
-  init(configuration: RippleConfiguration, progress: Double) {
+  init(configuration: RippleConfiguration, waves: [RippleWave]) {
     let water = configuration.resolved
     self.configuration = water
-    self.progress = progress
+    self.waves = waves
     let azimuth = water.lightAzimuth * .pi / 180
     let elevation = water.lightElevation * .pi / 180
     lightX = cos(azimuth) * cos(elevation)
@@ -25,11 +73,6 @@ struct WaterRipple: CellLayerKernel {
     halfVectorLength = sqrt(2 + 2 * lightZ)
     gloss = max(1, 2 / (water.roughness * water.roughness) - 2)
     flatReflection = pow((1 + lightZ) / halfVectorLength, gloss)
-    func fade(_ value: Double) -> Double {
-      let t = min(1, max(0, value))
-      return t * t * (3 - 2 * t)
-    }
-    gain = water.amplitude * fade(progress / 0.07) * fade((1 - progress) / 0.18)
   }
 
   private struct Optics {
@@ -40,20 +83,15 @@ struct WaterRipple: CellLayerKernel {
 
   func shade(at point: CellPoint, in source: CellLayer, context: CellEffectContext) -> CellSample {
     let original = source.sample(at: point)
-    guard gain > 0, case .glyph(var glyph) = original else { return original }
+    guard !waves.isEmpty, case .glyph(var glyph) = original else { return original }
     let water = configuration
     let bounds = context.sourceBounds
     let aspect = max(RippleConfiguration.minimumAspect, context.cellPixelMetrics.aspectRatio)
-    let width = Double(bounds.size.width)
-    let height = Double(bounds.size.height) * aspect
-    let cx = width * water.origin.x
-    let cy = height * water.origin.y
-    let reach = hypot(max(cx, width - cx), max(cy, height - cy))
-    let radius = progress * (reach + 0.65 * water.wavelength)
-    let x = Double(point.x - bounds.origin.x) + Double(glyph.width) / 2 - cx
-    let y = (Double(point.y - bounds.origin.y) + 0.5) * aspect - cy
-
-    let ray = optics(x: x, y: y, radius: radius, aspect: aspect)
+    let size = SIMD2(Double(bounds.size.width), Double(bounds.size.height) * aspect)
+    let center = SIMD2(
+      Double(point.x - bounds.origin.x) + Double(glyph.width) / 2,
+      (Double(point.y - bounds.origin.y) + 0.5) * aspect)
+    let ray = optics(at: center, size: size, aspect: aspect)
     let dx = Int(ray.dx.rounded())
     let dy = Int(ray.dy.rounded())
     if dx != 0 || dy != 0, glyph.width == 1, glyph.link == nil,
@@ -73,7 +111,7 @@ struct WaterRipple: CellLayerKernel {
       {
         func halfColor(_ half: Int) -> Color {
           let offsetY = (Double(half) - 0.5) * 0.5 * aspect
-          let sample = optics(x: x, y: y + offsetY, radius: radius, aspect: aspect)
+          let sample = optics(at: center + SIMD2(0, offsetY), size: size, aspect: aspect)
           let base = refractedPaper(paper, at: point, ray: sample, half: half, source: source)
           if sample.light == 0 { return base }
           return base.mixed(
@@ -101,26 +139,13 @@ struct WaterRipple: CellLayerKernel {
     return .glyph(glyph)
   }
 
-  private func optics(x: Double, y: Double, radius: Double, aspect: Double) -> Optics {
+  private func optics(at point: SIMD2<Double>, size: SIMD2<Double>, aspect: Double) -> Optics {
+    var slope = SIMD2<Double>.zero
+    for wave in waves { slope += wave.slope(at: point, size: size) }
+    guard slope != .zero else { return Optics() }
     let water = configuration
-    // A finite-size impact has a horizontal tangent at the origin.
-    let core = 0.16 * water.wavelength
-    let distance = sqrt(x * x + y * y + core * core)
-    let offset = distance - core - radius
-    let sigma = water.wavelength * (offset > 0 ? 0.44 : water.wake)
-    let z = offset / sigma
-    guard abs(z) < 3.5 else { return Optics() }
-
-    // h = A exp(-z²/2) cos(phase). Differentiate both the envelope and
-    // the carrier. The crests advance through their slower-moving packet.
-    // Geometric spreading and damping reduce the launch amplitude with travel.
-    let travel = radius / water.wavelength
-    let amplitude = gain * exp(-0.5 * z * z - water.damping * travel) / sqrt(1 + 0.32 * travel)
-    let k = 2 * Double.pi / water.wavelength
-    let phase = k * (offset - water.dispersion * radius)
-    let derivative = -amplitude * (k * sin(phase) + z / sigma * cos(phase))
-    let sx = derivative * x / distance
-    let sy = derivative * y / distance
+    let sx = slope.x
+    let sy = slope.y
     let nz = 1 / sqrt(1 + sx * sx + sy * sy)
     let nDotL = (lightZ - sx * lightX - sy * lightY) * nz
     let nDotH = max(0, (nDotL + nz) / halfVectorLength)

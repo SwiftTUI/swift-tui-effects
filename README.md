@@ -54,7 +54,7 @@ struct StationControls: View {
 }
 ```
 
-The initial trigger value establishes a baseline. Each observed change starts a run, including changes during playback. Use a counter when successive events have the same meaning. Ambient effects run by default and return to the ordinary view when `isActive` is false. Automatic playback respects reduced motion.
+The initial trigger value establishes a baseline. Each observed change adds a drop to an active ripple. For other feedback effects, each change restarts playback. Use a counter when successive events have the same meaning. Ambient effects run by default and return to the ordinary view when `isActive` is false. Automatic playback respects reduced motion.
 
 ## Feedback effects
 
@@ -69,7 +69,9 @@ The initial trigger value establishes a baseline. Each observed change starts a 
 
 ### Tune the water ripple
 
-Run `swift run -c release effect-gallery ripple`. Click a seat to reserve it and launch a ripple from the click. The reservation slides and fades into place. Click the same seat again to release it, or press **Space** to repeat the interaction at the current origin. When the pulse passes, the labels and seat edges settle back into their ordinary positions. Use **←/→** to hold an intermediate frame while you tune. Gallery settings last for the session.
+Run `swift run -c release effect-gallery ripple`. Click a seat to reserve it and launch a ripple from the click. The reservation slides and fades into place. Click another seat while the first wave is traveling to send a second wave across it. Click a reserved seat again to release it, or press **Space** to drop again at the current origin. When the pulse passes, the labels and seat edges settle back into their ordinary positions. Use **←/→** to scrub the overlapping drops captured at the most recent launch. The phase track spans their combined lifetimes. Wave controls edit the latest drop, and the light and depth controls edit the whole surface. Gallery settings last for the session.
+
+With `trigger:`, each observed change captures the origin, duration and wave shape of a drop. The surface adds their slopes before it refracts the content and reflects the light. Opposing slopes can cancel where rings cross. Depth and lighting come from the current configuration for the entire surface. With `progress:`, a value still selects one deterministic frame of a single drop.
 
 Use the same settings with either feedback overload. The shared defaults live in [RippleConfiguration.swift](Sources/SwiftTUIEffects/RippleConfiguration.swift).
 

@@ -38,11 +38,13 @@ public enum FeedbackEffect: Equatable, Sendable {
   }
 
   @MainActor
-  fileprivate func frame(for view: some View, progress: Double, enabled: Bool) -> some View {
+  func frame(for view: some View, progress: Double, enabled: Bool, waves: [RippleWave]? = nil)
+    -> some View
+  {
     let sample = progress.isFinite ? min(1, max(0, progress)) : 0
     return view.layerEffect(
-      shader(at: sample), maxSampleOffset: sampleOffset,
-      isEnabled: enabled && sample > 0 && sample < 1)
+      shader(at: sample, waves: waves), maxSampleOffset: sampleOffset,
+      isEnabled: enabled && (waves.map { !$0.isEmpty } ?? (sample > 0 && sample < 1)))
   }
 }
 
@@ -127,8 +129,9 @@ public enum AmbientEffect: Equatable, Sendable {
 extension View {
   /// Plays the effect once per observed trigger change. The initial appearance is quiet.
   ///
-  /// A second change restarts playback from the beginning. The subject remains mounted,
-  /// including its focus and input handlers. Reduced motion suppresses playback.
+  /// Each ripple trigger adds a wave at its current origin. Waves travel and expire independently
+  /// on one surface. Other effects restart on a second change. The subject keeps its focus
+  /// and input handlers throughout playback. Reduced motion suppresses playback.
   public func feedbackEffect(_ effect: FeedbackEffect, trigger: some Equatable) -> some View {
     FeedbackPlayback(subject: self, effect: effect, trigger: trigger)
   }
@@ -174,6 +177,7 @@ struct FeedbackPlayback<Subject: View, Trigger: Equatable>: View {
   let sampleInstant: MonotonicInstant?
 
   @State private var start: MonotonicInstant?
+  @State private var ripples = RippleTimeline()
 
   init(
     subject: Subject, effect: FeedbackEffect, trigger: Trigger,
@@ -186,17 +190,31 @@ struct FeedbackPlayback<Subject: View, Trigger: Equatable>: View {
   }
 
   var body: some View {
-    TimelineView(.animation(paused: start == nil || sampleInstant != nil)) { tick in
-      let progress =
-        (start?.duration(to: sampleInstant ?? tick.instant).totalSeconds ?? 0)
-        / effect.duration.totalSeconds
+    TimelineView(.animation(paused: (start == nil && ripples.isEmpty) || sampleInstant != nil)) {
+      tick in
+      let now = sampleInstant ?? tick.instant
+      let progress = (start?.duration(to: now).totalSeconds ?? 0) / effect.duration.totalSeconds
       let allowsMotion = tick.cadence == .normal
-      effect.frame(for: subject, progress: progress, enabled: allowsMotion)
-        .onChange(of: start != nil && (!allowsMotion || progress >= 1)) { _, finished in
-          if finished { start = nil }
+      let waves: [RippleWave]? = if case .ripple = effect { ripples.waves(at: now) } else { nil }
+      let clearRipples = !allowsMotion || waves == nil
+      effect.frame(for: subject, progress: progress, enabled: allowsMotion, waves: waves)
+        .onChange(of: start != nil && (!allowsMotion || waves != nil || progress >= 1)) { _, done in
+          if done { start = nil }
+        }
+        .onChange(of: ripples.expiration(at: now, includingActive: clearRipples)) { _, deadline in
+          guard deadline != nil else { return }
+          if clearRipples { ripples = RippleTimeline() } else { ripples.removeExpired(at: now) }
         }
         .onChange(of: trigger) {
-          start = allowsMotion ? (sampleInstant ?? .now()) : nil
+          guard allowsMotion else { return }
+          let instant = sampleInstant ?? .now()
+          if case .ripple(let water) = effect {
+            start = nil
+            ripples.launch(water, at: instant)
+          } else {
+            ripples = RippleTimeline()
+            start = instant
+          }
         }
     }
   }

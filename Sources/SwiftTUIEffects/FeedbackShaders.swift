@@ -2,7 +2,7 @@ import Foundation
 import SwiftTUIViews
 
 extension FeedbackEffect {
-  func shader(at progress: Double) -> CellLayerShader {
+  func shader(at progress: Double, waves: [RippleWave]? = nil) -> CellLayerShader {
     switch self {
     case .chromaticEcho:
       CellLayerShader.region(ChromaticEcho(progress: progress)).drawing(in: .outset(x: 5, y: 1))
@@ -13,7 +13,10 @@ extension FeedbackEffect {
     case .shine:
       CellLayerShader(Shine(progress: progress))
     case .ripple(let configuration):
-      CellLayerShader(WaterRipple(configuration: configuration, progress: progress))
+      CellLayerShader(
+        WaterRipple(
+          configuration: configuration,
+          waves: waves ?? [RippleWave(configuration, progress: progress)]))
     case .sparkBurst(let seed):
       CellLayerShader.region(SparkBurst(seed: seed, progress: progress))
         .drawing(in: .outset(x: 5, y: 4))
