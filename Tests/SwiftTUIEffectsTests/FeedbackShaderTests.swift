@@ -46,6 +46,22 @@ struct FeedbackShaderTests {
     #expect(baseline[row].contains { $0.hyperlink == "https://example.com/save" })
   }
 
+  @Test("The shine spreads across the strip with a softer peak on ink and paper")
+  func shineBand() throws {
+    let strip = Text(String(repeating: "X", count: 51)).foregroundStyle(.black).background(.black)
+    let frame = DefaultRenderer().render(
+      strip.feedbackEffect(.shine, progress: 0.5), proposal: .init(width: 51, height: 1))
+    let row = try #require(frame.rasterSurface.cells.first)
+    let lit = row.indices.filter { row[$0].style?.foregroundColor != .black }
+    #expect(lit == Array(16...34))
+
+    let peak = Color(hexRGB: 0xfff4cf).relativeLuminance
+    let ink = try #require(row[25].style?.foregroundColor)
+    let paper = try #require(row[25].style?.backgroundColor)
+    #expect(abs(ink.relativeLuminance / peak - 0.70) < 0.005)
+    #expect(abs(paper.relativeLuminance / peak - 0.28 * 0.70) < 0.005)
+  }
+
   @Test("The same burst replays outside its label without carrying its link")
   func burst() {
     let baseline = draw(label)
@@ -177,12 +193,14 @@ struct FeedbackShaderTests {
     let x = baseline[y].firstIndex { $0.character == "S" }!
     let mid = draw(label.feedbackEffect(.chromaticEcho, progress: 0.5))
     #expect(mid[y] == baseline[y])
-    let up = mid[y - 1][x - 5]
-    let down = mid[y + 1][x + 5]
+    let up = mid[y - 1][x - 3]
+    let down = mid[y + 1][x + 3]
     #expect(up.character == "S" && down.character == "S")
     #expect(up.style?.foregroundColor != down.style?.foregroundColor)
     #expect(up.hyperlink == nil && down.hyperlink == nil)
     #expect(mid[y - 1].contains { $0.character == "界" && $0.spanWidth == 2 })
+    let quarter = draw(label.feedbackEffect(.chromaticEcho, progress: 0.25))
+    #expect(quarter[y - 1][x - 2].character == "S" && quarter[y + 1][x + 2].character == "S")
     for (row, cells) in mid.enumerated() where abs(row - y) > 1 {
       #expect(cells == baseline[row])
     }

@@ -19,12 +19,14 @@ struct Shake: CellLayerKernel {
 /// Two impressions of the subject's ink slide apart behind the original.
 struct ChromaticEcho: CellRegionKernel {
   let progress: Double
+  private static let horizontalAmplitude = 2.5
+  static let horizontalReach = Int(horizontalAmplitude.rounded())
   private static let cyan = Color(hexRGB: 0x65f4ef)
   private static let rose = Color(hexRGB: 0xff6798)
 
   func apply(source: CellLayer, to buffer: inout CellEffectBuffer, context: CellEffectContext) {
     let pulse = sin(.pi * progress)
-    let dx = Int((5 * pulse).rounded())
+    let dx = Int((Self.horizontalAmplitude * pulse).rounded())
     guard dx > 0, !source.readableBounds.isEmpty else { return }
     let dy = Int(pulse.rounded())
     let copies = [(dx, dy, Self.rose), (-dx, -dy, Self.cyan)]

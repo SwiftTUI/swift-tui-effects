@@ -7,7 +7,8 @@ extension FeedbackEffect {
     case .shake:
       CellLayerShader(Shake(progress: progress)).drawing(in: .outset(x: Shake.amplitude, y: 0))
     case .chromaticEcho:
-      CellLayerShader.region(ChromaticEcho(progress: progress)).drawing(in: .outset(x: 5, y: 1))
+      CellLayerShader.region(ChromaticEcho(progress: progress))
+        .drawing(in: .outset(x: ChromaticEcho.horizontalReach, y: 1))
     case .jelly:
       CellLayerShader.region(Jelly(progress: progress)).drawing(in: .outset(x: 4, y: 2))
     case .focusRings:
@@ -35,7 +36,7 @@ private struct Shine: CellLayerKernel {
     let bounds = context.sourceBounds
     let tilt = 0.65 * context.cellPixelMetrics.aspectRatio
     let extent = Double(bounds.size.width) + tilt * Double(bounds.size.height)
-    let band = min(7, max(1.4, extent * 0.16))
+    let band = min(7, max(1.4, extent * 0.16)) * 4 / 3
     let x = Double(point.x - bounds.origin.x) + Double(glyph.width) / 2
     let y = Double(point.y - bounds.origin.y) + 0.5
     let center = progress * (extent + 2 * band) - band
@@ -44,7 +45,8 @@ private struct Shine: CellLayerKernel {
 
     let light = Self.edge.mixed(
       with: Self.glint, amount: max(0, 1 - 2 * distance), method: .linearLight)
-    glyph.illuminate(with: light, ink: 1 - distance, paper: 0.28 * (1 - distance), in: context)
+    let opacity = 0.7 * (1 - distance)
+    glyph.illuminate(with: light, ink: opacity, paper: 0.28 * opacity, in: context)
     if distance < 0.23 { glyph.emphasis.insert(.bold) }
     return .glyph(glyph)
   }

@@ -35,7 +35,7 @@ public enum FeedbackEffect: Equatable, Sendable {
     switch self {
     case .shake: .cells(x: Shake.amplitude, y: 0)
     case .shine, .sparkBurst, .focusRings: .zero
-    case .chromaticEcho: .cells(x: 5, y: 1)
+    case .chromaticEcho: .cells(x: ChromaticEcho.horizontalReach, y: 1)
     case .jelly: .cells(x: 4, y: 2)
     case .ripple: WaterRipple.sampleOffset
     }
