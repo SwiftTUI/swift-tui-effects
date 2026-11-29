@@ -1,150 +1,52 @@
 # SwiftTUI Effects
 
-Give a mounted SwiftTUI view a visual response to an event, or keep a surface in motion while it’s active. A button can throw sparks on confirmation. A radar panel can sweep while it scans. Both keep their layout, focus and input handlers.
-
-![The field-station gallery and effects rendered in a terminal](Media/effects-preview.gif)
-
-## Try it
-
-With Swift 6.4 and read access to this repository, run the gallery from a fresh checkout.
-
-```sh
-git clone git@github.com:SwiftTUI/swift-tui-effects.git
-cd swift-tui-effects
-swift run -c release effect-gallery
-```
-
-Use **↑/↓** or click a catalog entry to select an effect. Ripple opens on a still seating chart. The other selections start playing on the instrument stage. The gallery shows the Swift modifier for that sample and a live phase indicator.
-
-| Control | Action |
-| --- | --- |
-| **Space** or click the stage | Replay feedback, or stop and start an ambient effect. |
-| **←/→** | Move through the animation in five-percent steps and hold the frame. |
-| Click or drag the phase track | Inspect a specific frame. |
-| **−/+** or click a speed | Choose playback speed from ¼× through 4×. |
-| **c** or click a curve | Choose linear, ease-in, ease-out or ease-in-out timing for feedback playback. Scrubbing always selects the indicated frame. |
-| **q** | Quit. |
-
-The catalog scrolls with the wheel. On a narrow terminal the stage takes the full width and **↑/↓** still browse. Open one effect directly with `swift run effect-gallery spark-burst`, or list every name with `swift run effect-gallery --list`.
-
-To use the checkout in an app alongside it, add `.package(path: "../swift-tui-effects")` to the app’s SwiftPM dependencies and `.product(name: "SwiftTUIEffects", package: "swift-tui-effects")` to the target. An app can also add the private Git URL in Xcode and select a commit revision. The library resolves SwiftTUI from its public 0.26.0 tag. The gallery and tests build with SwiftPM.
-
-## Play an effect
+Add the `SwiftTUIEffects` product to your SwiftTUI target to animate views that stay on screen. Use `feedbackEffect` to play an effect when a value changes and `ambientEffect` to loop one while a condition holds.
 
 ```swift
 import SwiftTUI
 import SwiftTUIEffects
 
-struct StationControls: View {
-  @State private var fixes = 0
+struct Scanner: View {
   @State private var scanning = false
 
   var body: some View {
-    VStack(spacing: 2) {
-      Button("Confirm fix") { fixes += 1 }
-        .feedbackEffect(.sparkBurst(seed: 42), trigger: fixes)
-
-      Button(scanning ? "Stop scan" : "Scan") { scanning.toggle() }
+    VStack {
+      Text(scanning ? "Scanning…" : "Idle")
         .padding(1)
         .background(.blue)
         .ambientEffect(.radar, isActive: scanning)
+
+      Button(scanning ? "Stop" : "Scan") { scanning.toggle() }
+        .feedbackEffect(.shine, trigger: scanning)
     }
   }
 }
 ```
 
-The initial trigger value establishes a baseline. Each observed change adds a drop to an active ripple. For other feedback effects, each change restarts playback. Use a counter when successive events have the same meaning. Ambient effects run by default and return to the ordinary view when `isActive` is false. Automatic playback respects reduced motion.
+Run `swift run -c release effect-gallery` from this package. Use ↑/↓ to browse and Space to replay feedback or pause and resume an ambient effect.
 
 ## Feedback effects
 
-| Effect | What happens on a trigger change |
+| Effect | Preview |
 | --- | --- |
-| `.shine` | A narrow blue-edged, warm glint sweeps diagonally across the existing paint. |
-| `.sparkBurst(seed:)` | Colored Braille sparks rise and fall around the control. Allow a few rows of clearance above a small subject. |
-| `.ripple` | A pressure pulse sends out a train of circular crests. Their slopes bend the subject and catch directional highlights. |
-| `.chromaticEcho` | Colored glyph afterimages split away from the subject and recede. |
-| `.jelly` | The subject squashes and rebounds like an elastic stamp. |
-| `.focusRings` | Rounded outlines travel outward from the subject. The trigger lets you mark a confirmation or a focus change. |
-
-### Water ripple
-
-Run `swift run -c release effect-gallery ripple`. Click a seat to reserve it and launch a ripple from the click. The reservation slides and fades into place. Click another seat while the first wave is traveling to send a second wave across it. Click a reserved seat again to release it, or press **Space** to drop again at the current origin. When the pulse passes, the labels and seat edges settle back into their ordinary positions. Use **←/→** to scrub the overlapping drops captured at the most recent launch. The phase track spans their combined lifetimes.
-
-In an app, `.ripple` launches from the center of the view. With `trigger:`, each drop captures its wave shape and duration at launch. Overlapping drops add their slopes before the water refracts the content and reflects the light. With `progress:`, the value selects a deterministic frame of a single drop.
-
-Both feedback overloads accept a [RippleConfiguration](Sources/SwiftTUIEffects/RippleConfiguration.swift).
-
-```swift
-let settings = RippleConfiguration(wavelength: 12, duration: .seconds(2))
-seatMap.feedbackEffect(.ripple(settings), trigger: reservationID)
-```
-
-| Parameter | Default | Meaning |
-| --- | --- | --- |
-| `amplitude` | 1.1 | Launch height in terminal column widths. Zero gives a flat surface. |
-| `wavelength` | 8 | Distance between crests in column widths. |
-| `wake` | 0.85 | Width of the trailing wave envelope in wavelengths. |
-| `duration` | 1.65 s | Rest-to-rest time for triggered playback. Fixed-progress samples are independent of duration. |
+| `.chromaticEcho`<br>Colored copies of the lettering separate and then slide back into place. | ![Colored afterimages around a signal trace](Media/chromatic-echo.gif) |
+| `.focusRings`<br>Concentric outlines expand beyond the view’s edges. | ![Rings expanding around a confirmed fix](Media/focus-rings.gif) |
+| `.jelly`<br>The view squashes, stretches and springs back into shape. | ![A signal card bouncing back to its original shape](Media/jelly.gif) |
+| `.ripple`<br>Concentric waves bend the content and catch the light as they spread. | ![A wave spreading across a seating chart](Media/ripple.gif) |
+| `.shine`<br>A narrow band of light sweeps diagonally across the view. | ![A glint crossing a signal card](Media/shine.gif) |
+| `.sparkBurst()`<br>Colored sparks arc up from the view and fall back down. | ![Sparks flying above a confirmed fix](Media/spark-burst.gif) |
 
 ## Ambient effects
 
-| Effect | Where it works well |
+| Effect | Preview |
 | --- | --- |
-| `.aurora` | Moving green and violet curtains on the painted background of a panel. |
-| `.radar` | A rotating phosphor beam, range rings and afterglow on a status display. |
-| `.caustics` | Refracted lower paint and shifting light under a foreground instrument. See the layering example below. |
-| `.heatHaze` | Undulating columns bend the details of a skyline, chart or text panel. |
-| `.phosphor` | A green CRT treatment with scanlines and a rolling beam on telemetry. |
-| `.constellation(seed:)` | Moving stars and fine connecting lines across a field with room around its label. |
-| `.rain(seed:)` | Diagonal rain and ground splashes across an outdoor scene. |
-| `.fire(seed:)` | Rising plumes of varying height around a temperature or furnace readout. |
-| `.stainedGlass(seed:)` | Jewel-colored panes and shifting lead seams behind lettering. |
-| `.halftone` | An angled print screen turns painted spaces into Braille dots. Darker paper takes more ink. Use a shaded strip or a color swatch. |
-
-Every seeded effect accepts a default seed, for example `.rain()`. Supply a fixed seed to reproduce a pattern at the same size and phase. Source effects see the content painted before the modifier, so apply a panel’s background first. Hard clipping on an ancestor also clips effects that draw outside the subject.
-
-### Draw water over a chart
-
-Caustics reads the layers beneath the modified view, then SwiftTUI draws that view over the result. The transparent frame below defines the water’s bounds. The label’s own background keeps the buoy opaque.
-
-```swift
-ZStack {
-  Text("018   024   036   042")
-    .frame(width: 30, height: 7)
-    .background(.blue)
-  Text(" BUOY ").bold()
-    .background(.black)
-    .frame(width: 30, height: 7)
-    .ambientEffect(.caustics)
-}
-```
-
-### Drive the frame yourself
-
-```swift
-Text("SOUNDING").feedbackEffect(.ripple, progress: 0.4)
-Text("NORTH").padding(1).background(.blue).ambientEffect(.aurora, phase: 0.25)
-```
-
-These overloads draw one frame without starting a clock. Feedback uses progress from zero to one and restores the original view at both endpoints. Ambient phase measures cycles, so `0.25`, `1.25` and `-0.75` give the same frame. Reduced motion and nonfinite inputs show the original content.
-
-### Use it with SwiftTUI Transitions
-
-An app using both libraries can keep feedback on a control while its containing panel enters or leaves. Animate the presence change in the usual SwiftTUI way.
-
-```swift
-// The app imports SwiftTUI, SwiftTUIEffects and SwiftTUITransitions.
-if showsReceiver {
-  Button("Acknowledge") { acknowledgements += 1 }
-    .feedbackEffect(.shine, trigger: acknowledgements)
-    .transition(.decode(seed: 7))
-}
-```
-
-## Test the package
-
-```sh
-swift test
-```
-
-The suite renders known phases and seeds, exercises live playback and gallery controls, and checks restoration, links, wide glyphs, and the boundary between the foreground and its backdrop.
+| `.aurora`<br>Green and violet curtains of light drift across the background. | ![Auroral light moving over a mountain ridge](Media/aurora.gif) |
+| `.caustics`<br>Moving water bends and lights the layer beneath the view. | ![A sounding chart rippling beneath a stationary buoy](Media/caustics.gif) |
+| `.constellation()`<br>Stars drift across the view and lines connect nearby pairs. | ![A shifting constellation above a ridge](Media/constellation.gif) |
+| `.fire()`<br>Flames and embers rise around the content. | ![Flames rising around a kiln readout](Media/fire.gif) |
+| `.halftone`<br>An angled screen turns shaded areas into moving ink dots, with denser dots in darker areas. | ![A grayscale strip rendered in halftone dots](Media/halftone.gif) |
+| `.heatHaze`<br>Rising heat bends columns of text and line art from side to side. | ![A mountain ridge shimmering in the heat](Media/heat-haze.gif) |
+| `.phosphor`<br>A bright beam rolls across a green CRT display with scanlines. | ![A green scan passing over a receiver trace](Media/phosphor.gif) |
+| `.radar`<br>A rotating beam lights up range rings and leaves a fading trail. | ![A radar sweep circling its targets](Media/radar.gif) |
+| `.rain()`<br>Diagonal raindrops streak across the view and splash at the bottom. | ![Rain falling across a mountain ridge](Media/rain.gif) |
+| `.stainedGlass()`<br>Jewel-colored panes shift behind the lettering. | ![Moving stained glass behind the words North Window](Media/stained-glass.gif) |
