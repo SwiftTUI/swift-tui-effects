@@ -1,6 +1,21 @@
 import Foundation
 import SwiftTUIViews
 
+/// Translate the whole painted layer through three progressively smaller oscillations.
+struct Shake: CellLayerKernel {
+  static let amplitude = 4
+  let offset: Int
+
+  init(progress: Double) {
+    let swing = sin(6 * .pi * progress) * (1 - progress)
+    offset = Int((Double(Self.amplitude) * swing).rounded())
+  }
+
+  func shade(at point: CellPoint, in source: CellLayer, context: CellEffectContext) -> CellSample {
+    source.sample(at: CellPoint(x: point.x - offset, y: point.y))
+  }
+}
+
 /// Two impressions of the subject's ink slide apart behind the original.
 struct ChromaticEcho: CellRegionKernel {
   let progress: Double

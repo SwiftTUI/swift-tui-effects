@@ -9,7 +9,7 @@ struct SignalCard: View {
   var seatMap: SeatMap { SeatMap(width: width, height: height, reservation: reservedSeat) }
 
   var body: some View {
-    let compact = effect == .sparkBurst || effect == .focusRings
+    let compact = effect == .sparkBurst || effect == .focusRings || effect == .shake
     VStack(alignment: .center, spacing: 0) {
       switch effect {
       case .aurora, .rain, .heatHaze, .constellation:
@@ -33,6 +33,9 @@ struct SignalCard: View {
       case .sparkBurst, .focusRings:
         Text("⌖   FIX ACQUIRED").bold()
         Text("69.65° N   18.96° E")
+      case .shake:
+        Text("FIX REJECTED").bold()
+        Text("Check coordinates")
       case .fire:
         Text("KILN   /   860 °C").bold()
       case .halftone:

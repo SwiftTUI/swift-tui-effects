@@ -4,6 +4,8 @@ import SwiftTUIViews
 extension FeedbackEffect {
   func shader(at progress: Double, waves: [RippleWave]? = nil) -> CellLayerShader {
     switch self {
+    case .shake:
+      CellLayerShader(Shake(progress: progress)).drawing(in: .outset(x: Shake.amplitude, y: 0))
     case .chromaticEcho:
       CellLayerShader.region(ChromaticEcho(progress: progress)).drawing(in: .outset(x: 5, y: 1))
     case .jelly:

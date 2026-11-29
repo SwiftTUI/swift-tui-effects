@@ -17,6 +17,14 @@ struct FeedbackShaderTests {
       .foregroundStyle(Color(hexRGB: 0x587599))
   }
 
+  @Test("Shake moves the entire painted view in alternating, shrinking swings")
+  func shake() {
+    let panel = label.padding(1).background(.blue)
+    for (phase, columns): (Double, Int) in [(1.0 / 12, 4), (0.25, -3), (5.0 / 12, 2), (0.75, 1)] {
+      #expect(draw(panel.feedbackEffect(.shake, progress: phase)) == draw(panel.offset(x: columns)))
+    }
+  }
+
   @Test("The shine moves along existing linked text and keeps wide glyphs intact")
   func shine() {
     let baseline = draw(label)
@@ -294,7 +302,7 @@ struct FeedbackShaderTests {
   func endpoints() {
     let baseline = draw(label)
     for effect: FeedbackEffect in [
-      .shine, .ripple, .sparkBurst(), .chromaticEcho, .jelly, .focusRings,
+      .shake, .shine, .ripple, .sparkBurst(), .chromaticEcho, .jelly, .focusRings,
     ] {
       for frame in [0.0, 1.0, -.infinity, .infinity, .nan] {
         #expect(draw(label.feedbackEffect(effect, progress: frame)) == baseline)

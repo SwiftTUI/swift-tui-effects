@@ -29,14 +29,15 @@ struct EffectPlaybackTests {
   func feedbackBypass() {
     let plain = paint(board)
     for effect in [
-      FeedbackEffect.shine, .ripple, .sparkBurst(seed: 7), .jelly, .chromaticEcho, .focusRings,
+      FeedbackEffect.shake, .shine, .ripple, .sparkBurst(seed: 7), .jelly, .chromaticEcho,
+      .focusRings,
     ] {
       for value: Double in [-1, 0, 1, 2, .infinity, -.infinity, .nan] {
         #expect(paint(board.feedbackEffect(effect, progress: value)) == plain)
       }
       #expect(
         paint(
-          board.feedbackEffect(effect, progress: 0.5).environment(\.accessibilityReduceMotion, true)
+          board.feedbackEffect(effect, progress: 0.4).environment(\.accessibilityReduceMotion, true)
         )
           == plain)
     }
@@ -63,11 +64,12 @@ struct EffectPlaybackTests {
   }
 
   @Test(
-    "Feedback starts on a change, accepts another input mid-run, and settles on its original view")
-  func triggeredPlayback() throws {
+    "Feedback starts on a change, accepts another input mid-run, and settles on its original view",
+    arguments: [FeedbackEffect.shine, .shake])
+  func triggeredPlayback(effect: FeedbackEffect) throws {
     let log = MountLog()
     let host = try RunLoopTestHarness(size: size) {
-      FeedbackControl(log: log)
+      FeedbackControl(log: log, effect: effect)
     }
     defer { host.shutdown() }
     let baseline = host.frame.cells
@@ -133,6 +135,7 @@ private struct FeedbackControl: View {
   @State private var trigger = 0
   @State private var instant = MonotonicInstant.zero
   let log: MountLog
+  let effect: FeedbackEffect
 
   var body: some View {
     let subject = Text("ABCDEFGHIJKLMN 界")
@@ -150,7 +153,7 @@ private struct FeedbackControl: View {
       }
       .onAppear { log.appeared += 1 }
       .onDisappear { log.disappeared += 1 }
-    FeedbackPlayback(subject: subject, effect: .shine, trigger: trigger, sampleInstant: instant)
+    FeedbackPlayback(subject: subject, effect: effect, trigger: trigger, sampleInstant: instant)
       .ambientEffect(.radar, isActive: false)
   }
 }
