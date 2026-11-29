@@ -36,7 +36,6 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
   case aurora, radar, caustics
   case heatHaze = "heat-haze"
   case phosphor, constellation, rain, fire
-  case stainedGlass = "stained-glass"
   case halftone, shine
   case sparkBurst = "spark-burst"
   case chromaticEcho = "chromatic-echo"
@@ -59,7 +58,6 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .constellation: .ambient(.constellation(seed: 11))
     case .rain: .ambient(.rain(seed: 11))
     case .fire: .ambient(.fire(seed: 11))
-    case .stainedGlass: .ambient(.stainedGlass(seed: 11))
     case .halftone: .ambient(.halftone)
     case .shine: .feedback(.shine)
     case .sparkBurst: .feedback(.sparkBurst(seed: 17))
@@ -90,7 +88,6 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .constellation: "Moving stars draw new lines across the sky."
     case .rain: "Rain streaks cross the gauge and splash below."
     case .fire: "Embers and flame plumes rise around the kiln readout."
-    case .stainedGlass: "Jewel-colored panes shift behind the lettering."
     case .halftone: "A moving dot screen resolves the strip into ink."
     case .shine: "A glint travels across the signal card."
     case .sparkBurst: "A fountain of sparks arcs above the fix."
@@ -113,7 +110,7 @@ extension GalleryEffect {
     let words = rawValue.split(separator: "-")
     let name = String(words[0]) + words.dropFirst().map { $0.capitalized }.joined()
     switch self {
-    case .constellation, .rain, .fire, .stainedGlass: return ".\(name)(seed: 11)"
+    case .constellation, .rain, .fire: return ".\(name)(seed: 11)"
     case .sparkBurst: return ".\(name)(seed: 17)"
     default: return ".\(name)"
     }

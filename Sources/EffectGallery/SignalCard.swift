@@ -35,8 +35,6 @@ struct SignalCard: View {
         Text("69.65° N   18.96° E")
       case .fire:
         Text("KILN   /   860 °C").bold()
-      case .stainedGlass:
-        Text("N O R T H   W I N D O W").bold()
       case .halftone:
         Text("PRINT DENSITY   /   PROOF")
         HStack(spacing: 0) {

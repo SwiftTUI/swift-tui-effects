@@ -66,8 +66,6 @@ public enum AmbientEffect: Equatable, Sendable {
   case rain(seed: UInt64 = 1)
   /// Seeded tongues of flame rise through the subject.
   case fire(seed: UInt64 = 1)
-  /// Seeded panes divide the subject into a stained-glass pattern.
-  case stainedGlass(seed: UInt64 = 1)
   /// A moving halftone screen breaks the subject into dots.
   case halftone
 
@@ -81,7 +79,6 @@ public enum AmbientEffect: Equatable, Sendable {
     case .constellation: .seconds(12)
     case .rain: .seconds(3)
     case .fire: .seconds(4)
-    case .stainedGlass: .seconds(9)
     case .halftone: .seconds(6)
     }
   }
@@ -103,7 +100,6 @@ public enum AmbientEffect: Equatable, Sendable {
     case .constellation(let seed): CellLayerShader.region(Constellation(seed: seed, phase: phase))
     case .rain(let seed): CellLayerShader(Rain(seed: seed, phase: phase))
     case .fire(let seed): CellLayerShader(Fire(seed: seed, angle: angle))
-    case .stainedGlass(let seed): CellLayerShader(StainedGlass(seed: seed, angle: angle))
     case .halftone: CellLayerShader(Halftone(angle: angle))
     }
   }

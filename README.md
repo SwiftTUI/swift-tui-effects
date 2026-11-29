@@ -49,4 +49,3 @@ Run `swift run -c release effect-gallery` from this package. Use ↑/↓ to brow
 | `.phosphor`<br>A bright beam rolls across a green CRT display with scanlines. | ![A green scan passing over a receiver trace](Media/phosphor.gif) |
 | `.radar`<br>A rotating beam lights up range rings and leaves a fading trail. | ![A radar sweep circling its targets](Media/radar.gif) |
 | `.rain()`<br>Diagonal raindrops streak across the view and splash at the bottom. | ![Rain falling across a mountain ridge](Media/rain.gif) |
-| `.stainedGlass()`<br>Jewel-colored panes shift behind the lettering. | ![Moving stained glass behind the words North Window](Media/stained-glass.gif) |

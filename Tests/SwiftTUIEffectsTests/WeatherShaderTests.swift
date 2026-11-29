@@ -2,7 +2,7 @@ import SwiftTUI
 import SwiftTUIEffects
 import Testing
 
-@Suite("Weather and stained glass") @MainActor
+@Suite("Weather shaders") @MainActor
 struct WeatherShaderTests {
   private let size = ProposedSize(width: 40, height: 14)
   private var field: some View {
@@ -25,7 +25,6 @@ struct WeatherShaderTests {
     for (a, b) in [
       (AmbientEffect.rain(seed: 23), AmbientEffect.rain(seed: 91)),
       (.fire(seed: 23), .fire(seed: 91)),
-      (.stainedGlass(seed: 23), .stainedGlass(seed: 91)),
     ] {
       let phase = draw(subject.ambientEffect(a, phase: 0.375))
       #expect(phase == draw(subject.ambientEffect(a, phase: -0.625)))
@@ -71,17 +70,5 @@ struct WeatherShaderTests {
     }
     #expect(Set(plumeHeights).count >= 4)
     #expect(flame.isSubset(of: Set(cells.joined().map(\.character))))
-  }
-
-  @Test("Stained glass draws colored panes divided by lead seams in multiple directions")
-  func stainedGlass() {
-    let cells = draw(field.ambientEffect(.stainedGlass(seed: 3), phase: 0.25)).flatMap { $0 }
-    let marks = Set(cells.map(\.character))
-    #expect(Set<Character>(["│", "─", "╱", "╲"]).isSubset(of: marks))
-    let panes = cells.filter { $0.character == " " }
-    #expect(panes.count > cells.count / 2)
-    let colors = panes.compactMap { $0.style?.backgroundColor }
-    #expect(colors.contains { $0.red > $0.green && $0.blue > $0.green })
-    #expect(colors.contains { $0.green > $0.red })
   }
 }
