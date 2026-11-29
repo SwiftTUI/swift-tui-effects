@@ -8,17 +8,13 @@ struct RippleWave: Equatable, Sendable {
   let progress: Double
   let wavelength: Double
   let wake: Double
-  let dispersion: Double
-  let damping: Double
   let gain: Double
 
-  init(_ configuration: RippleConfiguration, progress: Double) {
+  init(_ configuration: RippleConfiguration, origin: UnitPoint = .center, progress: Double) {
     let water = configuration.resolved
-    origin = water.origin
+    self.origin = origin
     wavelength = water.wavelength
     wake = water.wake
-    dispersion = water.dispersion
-    damping = water.damping
     self.progress = progress
     func fade(_ value: Double) -> Double {
       let t = min(1, max(0, value))
@@ -41,10 +37,11 @@ struct RippleWave: Equatable, Sendable {
     guard abs(z) < 3.5 else { return .zero }
 
     // Differentiate both the envelope and carrier of h = A exp(-z²/2) cos(phase).
+    let damping = 0.25
     let travel = radius / wavelength
     let amplitude = gain * exp(-0.5 * z * z - damping * travel) / sqrt(1 + 0.32 * travel)
     let k = 2 * Double.pi / wavelength
-    let phase = k * (offset - dispersion * radius)
+    let phase = k * offset  // Zero dispersion keeps crests moving with the envelope.
     let derivative = -amplitude * (k * sin(phase) + z / sigma * cos(phase))
     return derivative * delta / distance
   }
@@ -52,28 +49,26 @@ struct RippleWave: Equatable, Sendable {
 
 /// One water surface and light for all the disturbances on a mounted view.
 struct WaterRipple: CellLayerKernel {
-  let configuration: RippleConfiguration
   let waves: [RippleWave]
-  private let lightX: Double
-  private let lightY: Double
-  private let lightZ: Double
-  private let halfVectorLength: Double
-  private let gloss: Double
-  private let flatReflection: Double
 
-  init(configuration: RippleConfiguration, waves: [RippleWave]) {
-    let water = configuration.resolved
-    self.configuration = water
-    self.waves = waves
-    let azimuth = water.lightAzimuth * .pi / 180
-    let elevation = water.lightElevation * .pi / 180
-    lightX = cos(azimuth) * cos(elevation)
-    lightY = sin(azimuth) * cos(elevation)
-    lightZ = sin(elevation)
-    halfVectorLength = sqrt(2 + 2 * lightZ)
-    gloss = max(1, 2 / (water.roughness * water.roughness) - 2)
-    flatReflection = pow((1 + lightZ) / halfVectorLength, gloss)
-  }
+  private static let depth = 15.0
+  private static let specular = 0.06
+  private static let roughness = 0.17
+  private static let shading = 0.21
+  private static let lightColor = Color(red: 0.886, green: 0.969, blue: 1)
+  private static let azimuth = 225 * Double.pi / 180
+  private static let elevation = 48 * Double.pi / 180
+  private static let lightX = cos(azimuth) * cos(elevation)
+  private static let lightY = sin(azimuth) * cos(elevation)
+  private static let lightZ = sin(elevation)
+  private static let halfVectorLength = sqrt(2 + 2 * lightZ)
+  private static let gloss = 2 / (roughness * roughness) - 2
+  private static let flatReflection = pow((1 + lightZ) / halfVectorLength, gloss)
+
+  // Include the bilinear footprint at the greatest refraction depth and smallest cell aspect.
+  private static let minimumAspect = 0.25
+  static let sampleOffset = CellSampleOffset.cells(
+    x: Int(depth.rounded(.up)) + 1, y: Int((depth / minimumAspect).rounded(.up)) + 1)
 
   private struct Optics {
     var dx = 0.0
@@ -84,9 +79,8 @@ struct WaterRipple: CellLayerKernel {
   func shade(at point: CellPoint, in source: CellLayer, context: CellEffectContext) -> CellSample {
     let original = source.sample(at: point)
     guard !waves.isEmpty, case .glyph(var glyph) = original else { return original }
-    let water = configuration
     let bounds = context.sourceBounds
-    let aspect = max(RippleConfiguration.minimumAspect, context.cellPixelMetrics.aspectRatio)
+    let aspect = max(Self.minimumAspect, context.cellPixelMetrics.aspectRatio)
     let size = SIMD2(Double(bounds.size.width), Double(bounds.size.height) * aspect)
     let center = SIMD2(
       Double(point.x - bounds.origin.x) + Double(glyph.width) / 2,
@@ -115,7 +109,7 @@ struct WaterRipple: CellLayerKernel {
           let base = refractedPaper(paper, at: point, ray: sample, half: half, source: source)
           if sample.light == 0 { return base }
           return base.mixed(
-            with: sample.light > 0 ? water.lightColor : .black,
+            with: sample.light > 0 ? Self.lightColor : .black,
             amount: abs(sample.light), method: .linearLight)
         }
         let top = halfColor(0)
@@ -133,7 +127,7 @@ struct WaterRipple: CellLayerKernel {
     }
     if ray.light != 0 {
       glyph.illuminate(
-        with: ray.light > 0 ? water.lightColor : .black,
+        with: ray.light > 0 ? Self.lightColor : .black,
         ink: abs(ray.light), paper: abs(ray.light), in: context)
     }
     return .glyph(glyph)
@@ -143,21 +137,20 @@ struct WaterRipple: CellLayerKernel {
     var slope = SIMD2<Double>.zero
     for wave in waves { slope += wave.slope(at: point, size: size) }
     guard slope != .zero else { return Optics() }
-    let water = configuration
     let sx = slope.x
     let sy = slope.y
     let nz = 1 / sqrt(1 + sx * sx + sy * sy)
-    let nDotL = (lightZ - sx * lightX - sy * lightY) * nz
-    let nDotH = max(0, (nDotL + nz) / halfVectorLength)
+    let nDotL = (Self.lightZ - sx * Self.lightX - sy * Self.lightY) * nz
+    let nDotH = max(0, (nDotL + nz) / Self.halfVectorLength)
     // Remove the reflection of the undisturbed plane from the feedback pass.
-    let glint = pow(nDotH, gloss) - flatReflection
-    let light = water.shading * (nDotL - lightZ) + water.specular * glint
+    let glint = pow(nDotH, Self.gloss) - Self.flatReflection
+    let light = Self.shading * (nDotL - Self.lightZ) + Self.specular * glint
 
     // Snell's law for an incident vertical ray from air into water (n = 1.333).
-    // Intersect the transmitted ray with the plane at the configured depth.
+    // Intersect the transmitted ray with the plane at the water depth.
     let eta = 1 / 1.333
     let bend = sqrt(1 - eta * eta * (1 - nz * nz)) - eta * nz
-    let scale = water.depth * bend * nz / (eta + bend * nz)
+    let scale = Self.depth * bend * nz / (eta + bend * nz)
     return Optics(dx: scale * sx, dy: scale * sy / aspect, light: min(1, max(-1, light)))
   }
 

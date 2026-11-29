@@ -33,7 +33,7 @@ public enum FeedbackEffect: Equatable, Sendable {
     case .shine, .sparkBurst, .focusRings: .zero
     case .chromaticEcho: .cells(x: 5, y: 1)
     case .jelly: .cells(x: 4, y: 2)
-    case .ripple(let configuration): configuration.sampleOffset
+    case .ripple: WaterRipple.sampleOffset
     }
   }
 
@@ -129,7 +129,7 @@ public enum AmbientEffect: Equatable, Sendable {
 extension View {
   /// Plays the effect once per observed trigger change. The initial appearance is quiet.
   ///
-  /// Each ripple trigger adds a wave at its current origin. Waves travel and expire independently
+  /// Each ripple trigger adds a wave at the center of the view. Waves travel and expire independently
   /// on one surface. Other effects restart on a second change. The subject keeps its focus
   /// and input handlers throughout playback. Reduced motion suppresses playback.
   public func feedbackEffect(_ effect: FeedbackEffect, trigger: some Equatable) -> some View {

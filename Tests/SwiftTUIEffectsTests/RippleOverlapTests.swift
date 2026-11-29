@@ -7,30 +7,30 @@ import Testing
 @MainActor
 @Suite("Overlapping water ripples")
 struct RippleOverlapTests {
-  @Test("Retriggering preserves the old origin and age, and each drop expires on its own")
+  @Test("Retriggering preserves the old wave shape and age, and each drop expires on its own")
   func liveDrops() throws {
     typealias Host = RunLoopTestHarness<RippleControl>
     let size = CellSize(width: 33, height: 5)
     let both = try Host(size: size) { RippleControl() }
-    let left = try Host(size: size) { RippleControl() }
-    let right = try Host(size: size) { RippleControl() }
-    let hosts = [both, left, right]
+    let long = try Host(size: size) { RippleControl() }
+    let short = try Host(size: size) { RippleControl() }
+    let hosts = [both, long, short]
     defer { for host in hosts { host.shutdown() } }
     let plain = both.frame.cells
     func tick() throws { for host in hosts { try host.press(KeyPress(.character("t"))) } }
-    for host in [both, left] { try host.press(KeyPress(.character("a"))) }
+    for host in [both, long] { try host.press(KeyPress(.character("a"))) }
     try tick()
     try tick()
-    for host in [both, right] { try host.press(KeyPress(.character("b"))) }
-    // The second wave starts at zero slope. The left pulse is already 200 ms old.
-    #expect(both.frame.cells == left.frame.cells)
+    for host in [both, short] { try host.press(KeyPress(.character("b"))) }
+    // The second wave starts at zero slope. The longer pulse is already 200 ms old.
+    #expect(both.frame.cells == long.frame.cells)
     #expect(both.frame.cells != plain)
     try tick()
-    #expect(both.frame.cells != left.frame.cells && both.frame.cells != right.frame.cells)
+    #expect(both.frame.cells != long.frame.cells && both.frame.cells != short.frame.cells)
     try tick()
     try tick()
-    #expect(right.frame.cells == plain)
-    #expect(both.frame.cells == left.frame.cells && both.frame.cells != plain)
+    #expect(short.frame.cells == plain)
+    #expect(both.frame.cells == long.frame.cells && both.frame.cells != plain)
     for _ in 0..<5 { try tick() }
     #expect(both.frame.cells == plain)
     #expect(try both.advance(by: .seconds(1)) == 0)
@@ -67,18 +67,14 @@ struct RippleOverlapTests {
       return DefaultRenderer().render(view, proposal: .init(width: size.width, height: size.height))
         .rasterSurface.cells
     }
-    var water = RippleConfiguration()
-    water.origin = .init(x: 0.25, y: 0.5)
-    water.lightAzimuth = 0
-    let first = RippleWave(water, progress: 0.34)
-    water.amplitude *= 2
-    let doubled = RippleWave(water, progress: 0.34)
+    let left = UnitPoint(x: 0.25, y: 0.5)
+    let first = RippleWave(.init(), origin: left, progress: 0.34)
+    let doubled = RippleWave(
+      .init(amplitude: 2 * RippleConfiguration().amplitude), origin: left, progress: 0.34)
     #expect(raster([first, first]) == raster([doubled]))
     #expect(raster([first]) != raster([doubled]))
 
-    water.amplitude /= 2
-    water.origin.x = 0.75
-    let opposite = RippleWave(water, progress: 0.34)
+    let opposite = RippleWave(.init(), origin: .init(x: 0.75, y: 0.5), progress: 0.34)
     let plain = raster([])
     let single = raster([first])
     let crossed = raster([first, opposite])
@@ -90,13 +86,9 @@ struct RippleOverlapTests {
   @Test("A gallery burst scrubs across both launches and the longer drop sets its endpoint")
   func scrubBurst() {
     var history = RippleTimeline()
-    var water = RippleConfiguration()
-    water.duration = .seconds(1)
-    history.launch(water, at: .zero)
-    water.origin = .topLeading
-    water.duration = .milliseconds(300)
+    history.launch(.init(duration: .seconds(1)), at: .zero)
     let second = MonotonicInstant.zero.advanced(by: .milliseconds(200))
-    history.launch(water, at: second)
+    history.launch(.init(duration: .milliseconds(300)), origin: .topLeading, at: second)
     #expect(history.duration == .seconds(1))
     #expect(history.position(at: second) == 0.2)
     #expect(history.waves(at: history.instant(at: 0.1)).map(\.origin) == [.center])
@@ -124,9 +116,9 @@ private struct RippleControl: View {
     .onKeyPress { key in
       switch key.key {
       case .character("a"), .character("b"):
-        let isLeft = key.key == .character("a")
-        water.origin = .init(x: isLeft ? 0.25 : 0.75, y: 0.5)
-        water.duration = isLeft ? .seconds(1) : .milliseconds(300)
+        let longWave = key.key == .character("a")
+        water.wavelength = longWave ? 12 : 4
+        water.duration = longWave ? .seconds(1) : .milliseconds(300)
         trigger += 1
       case .character("t"): instant = instant.advanced(by: .milliseconds(100))
       case .character("r"): reduced.toggle()

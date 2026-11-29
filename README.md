@@ -23,7 +23,6 @@ Use **↑/↓** or click a catalog entry to select an effect. Ripple opens on a 
 | Click or drag the phase track | Inspect a specific frame. |
 | **−/+** or click a speed | Choose playback speed from ¼× through 4×. |
 | **c** or click a curve | Choose linear, ease-in, ease-out or ease-in-out timing for feedback playback. Scrubbing always selects the indicated frame. |
-| **[ / ]**, then **, / .** | On Ripple, select a parameter, then decrease or increase it. **r** restores its defaults. The tuning row also accepts clicks. |
 | **q** | Quit. |
 
 The catalog scrolls with the wheel. On a narrow terminal the stage takes the full width and **↑/↓** still browse. Open one effect directly with `swift run effect-gallery spark-burst`, or list every name with `swift run effect-gallery --list`.
@@ -67,35 +66,25 @@ The initial trigger value establishes a baseline. Each observed change adds a dr
 | `.jelly` | The subject squashes and rebounds like an elastic stamp. |
 | `.focusRings` | Rounded outlines travel outward from the subject. The trigger lets you mark a confirmation or a focus change. |
 
-### Tune the water ripple
+### Water ripple
 
-Run `swift run -c release effect-gallery ripple`. Click a seat to reserve it and launch a ripple from the click. The reservation slides and fades into place. Click another seat while the first wave is traveling to send a second wave across it. Click a reserved seat again to release it, or press **Space** to drop again at the current origin. When the pulse passes, the labels and seat edges settle back into their ordinary positions. Use **←/→** to scrub the overlapping drops captured at the most recent launch. The phase track spans their combined lifetimes. Wave controls edit the latest drop, and the light and depth controls edit the whole surface. Gallery settings last for the session.
+Run `swift run -c release effect-gallery ripple`. Click a seat to reserve it and launch a ripple from the click. The reservation slides and fades into place. Click another seat while the first wave is traveling to send a second wave across it. Click a reserved seat again to release it, or press **Space** to drop again at the current origin. When the pulse passes, the labels and seat edges settle back into their ordinary positions. Use **←/→** to scrub the overlapping drops captured at the most recent launch. The phase track spans their combined lifetimes.
 
-With `trigger:`, each observed change captures the origin, duration and wave shape of a drop. The surface adds their slopes before it refracts the content and reflects the light. Opposing slopes can cancel where rings cross. Depth and lighting come from the current configuration for the entire surface. With `progress:`, a value still selects one deterministic frame of a single drop.
+In an app, `.ripple` launches from the center of the view. With `trigger:`, each drop captures its wave shape and duration at launch. Overlapping drops add their slopes before the water refracts the content and reflects the light. With `progress:`, the value selects a deterministic frame of a single drop.
 
-Use the same settings with either feedback overload. The shared defaults live in [RippleConfiguration.swift](Sources/SwiftTUIEffects/RippleConfiguration.swift).
+Both feedback overloads accept a [RippleConfiguration](Sources/SwiftTUIEffects/RippleConfiguration.swift).
 
 ```swift
-var settings = RippleConfiguration()
-settings.origin = .center
-settings.depth = 10
-settings.lightAzimuth = 315
-settings.roughness = 0.24
-
-// Apply to a view whose children can insert or remove with their own transitions.
+let settings = RippleConfiguration(wavelength: 12, duration: .seconds(2))
 seatMap.feedbackEffect(.ripple(settings), trigger: reservationID)
 ```
 
-| Input | Effect |
-| --- | --- |
-| `origin`, `duration` | Impact location in unit coordinates and rest-to-rest playback time. Fixed progress can be scrubbed independently of duration. |
-| `amplitude`, `wavelength` | Launch height and crest spacing in terminal column widths. Cell pixel metrics keep the rings circular across rows and columns. |
-| `wake`, `dispersion` | Width of the trailing envelope in wavelengths and how much faster the crests travel than the envelope. |
-| `damping` | Additional amplitude lost with distance, beyond the spreading of the circular wave. |
-| `depth` | Distance to the content below the water, in column widths. Greater depth bends the view farther. Set to zero to inspect the light alone. |
-| `lightAzimuth`, `lightElevation` | Direction toward the lamp, clockwise from screen right, and its angle above the surface. Both use degrees. |
-| `specular`, `roughness` | Highlight strength and width. Lower roughness concentrates the reflected light into tighter arcs. |
-| `shading`, `lightColor` | Strength of the broad shading and the color of the lamp. Set shading and specular strength to zero to inspect refraction alone. |
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `amplitude` | 1.1 | Launch height in terminal column widths. Zero gives a flat surface. |
+| `wavelength` | 8 | Distance between crests in column widths. |
+| `wake` | 0.85 | Width of the trailing wave envelope in wavelengths. |
+| `duration` | 1.65 s | Rest-to-rest time for triggered playback. Fixed-progress samples are independent of duration. |
 
 ## Ambient effects
 

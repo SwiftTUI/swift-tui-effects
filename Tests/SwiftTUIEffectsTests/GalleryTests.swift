@@ -85,7 +85,7 @@ struct GalleryTests {
     #expect(terminal.lines.contains { $0.contains(".ripple") })
   }
 
-  @Test("The seat map starts flat, tuning preserves rest, and a seat can enter and leave")
+  @Test("The seat map previews the default ripple and the selected seat can enter and leave")
   func rippleStage() throws {
     let terminal = try Terminal(size: .init(width: 80, height: 24)) {
       GalleryScreen(initial: .ripple)
@@ -95,11 +95,8 @@ struct GalleryTests {
     let seatRow = try #require(terminal.lines.firstIndex { $0.contains("A1") })
     let baseline = terminal.frame.cells[seatRow]
     #expect(shows("STOPPED") && shows("0%"))
-    try terminal.press(KeyPress(.character(".")))
-    #expect(shows("STOPPED") && terminal.frame.cells[seatRow] == baseline)
-    try terminal.press(KeyPress(.character("]")))
-    #expect(shows("Wavelength"))
-    try terminal.press(KeyPress(.character("r")))
+    #expect(shows(".feedbackEffect(.ripple, trigger: dropCount)"))
+    #expect(!shows("TUNE"))
     try click("A1", in: terminal)
     #expect(shows("PLAYING"))
     // Hold the endpoint so the reservation transition can settle independently.
@@ -121,8 +118,11 @@ struct GalleryTests {
     for _ in 0..<10 { try terminal.press(KeyPress(.arrowLeft)) }
     let refracted = terminal.frame.cells[seatRow]
     #expect(refracted != baseline)
-    try terminal.press(KeyPress(.character(".")))
-    #expect(shows("50%") && terminal.frame.cells[seatRow] != refracted)
+    let held = terminal.frame.cells
+    for key: Character in ["[", "]", ",", ".", "r"] {
+      try terminal.press(KeyPress(.character(key)))
+      #expect(terminal.frame.cells == held)
+    }
   }
 
   @Test("A small terminal keeps the stage, scrubber and browse keys")

@@ -72,9 +72,8 @@ struct GalleryScreen: View {
   @State private var timing: Timing = .linear
   @State private var listTop: Int?
   @State private var reservedSeat: CellPoint?
-  @State private var water = RippleConfiguration()
+  @State private var dropOrigin = UnitPoint.center
   @State private var ripples = RippleTimeline()
-  @State private var dialIndex = 0
 
   private static let stageSpace = "effect-stage"
   private static let listSpace = "effect-catalog"
@@ -85,14 +84,13 @@ struct GalleryScreen: View {
     _transport = State(initialValue: Transport(mode: initial == .ripple ? .stopped : .playing))
   }
 
-  private var playback: GalleryEffect.Playback { selection.playback(ripple: water) }
   private func position(at now: MonotonicInstant = .now()) -> Double {
     let seconds =
-      selection == .ripple && !ripples.isEmpty ? ripples.duration.totalSeconds : playback.seconds
-    return transport.position(at: now, for: playback, duration: seconds)
+      selection == .ripple && !ripples.isEmpty
+      ? ripples.duration.totalSeconds : selection.playback.seconds
+    return transport.position(at: now, for: selection.playback, duration: seconds)
   }
 
-  private var dial: RippleDial { RippleDial.all[dialIndex] }
   private var index: Int { GalleryEffect.allCases.firstIndex(of: selection) ?? 0 }
   private var width: Int { max(1, size.width - 2) }
   private var hasRail: Bool { width >= 64 }
@@ -143,11 +141,6 @@ struct GalleryScreen: View {
       case .character("-"), .character("_"): changeSpeed(transport.speedIndex - 1)
       case .character("+"), .character("="): changeSpeed(transport.speedIndex + 1)
       case .character("c") where !selection.isAmbient: timing = timing.next
-      case .character("[") where selection == .ripple: selectDial(-1)
-      case .character("]") where selection == .ripple: selectDial(1)
-      case .character(",") where selection == .ripple: tune(-1)
-      case .character(".") where selection == .ripple: tune(1)
-      case .character("r") where selection == .ripple: resetWater()
       case .space: play()
       default: return .ignored
       }
@@ -193,10 +186,7 @@ struct GalleryScreen: View {
   private var code: [String] { selection.modifierLines(width: paneWidth) }
   private var captionRows: Int { roomy ? (selection.caption.count > paneWidth ? 2 : 1) : 0 }
   private var stageHeight: Int {
-    max(
-      1,
-      mainHeight - 3 - code.count - captionRows - (selection.isAmbient ? 0 : 1)
-        - (selection == .ripple ? 1 : 0))
+    max(1, mainHeight - 3 - code.count - captionRows - (selection.isAmbient ? 0 : 1))
   }
 
   private var instrument: some View {
@@ -229,7 +219,6 @@ struct GalleryScreen: View {
       }
       speedBar
       if !selection.isAmbient { timingBar }
-      if selection == .ripple { rippleBar }
     }.frame(width: paneWidth, height: mainHeight, alignment: .topLeading)
   }
 
@@ -247,7 +236,7 @@ struct GalleryScreen: View {
   private func stage(phase: Double, ripplePosition: Double) -> some View {
     let card = self.card
     return ZStack {
-      switch playback {
+      switch selection.playback {
       case .ambient(.caustics):
         ZStack {
           card
@@ -257,8 +246,8 @@ struct GalleryScreen: View {
             .ambientEffect(.caustics, phase: phase)
         }
       case .ambient(let effect): card.ambientEffect(effect, phase: phase)
-      case .feedback(.ripple(let surface)):
-        ripples.frame(for: card, surface: surface, position: ripplePosition) { age in
+      case .feedback(.ripple):
+        ripples.frame(for: card, position: ripplePosition) { age in
           ripples.count > 1 ? timing.sample(age) : sample(age)
         }
       case .feedback(let effect): card.feedbackEffect(effect, progress: phase)
@@ -274,7 +263,7 @@ struct GalleryScreen: View {
         if selection == .ripple {
           let x = min(1, max(0, (tap.location.x - 0.5) / Double(card.width)))
           let y = min(1, max(0, (tap.location.y - 0.5) / Double(card.height)))
-          water.origin = UnitPoint(x: x, y: y)
+          dropOrigin = UnitPoint(x: x, y: y)
         }
         play()
       })
@@ -320,44 +309,6 @@ struct GalleryScreen: View {
       }
       Text("c next").foregroundStyle(Station.muted).onTapGesture { timing = timing.next }
     }.frame(width: paneWidth, alignment: .leading)
-  }
-
-  private var rippleBar: some View {
-    HStack(spacing: 1) {
-      if paneWidth >= 42 { Text("TUNE").foregroundStyle(Station.muted) }
-      Text("[").onTapGesture { selectDial(-1) }
-      Text(dial.name).foregroundStyle(Station.pale)
-      Text("]").onTapGesture { selectDial(1) }
-      Text(dial.value(in: water)).foregroundStyle(Station.copper)
-      Text(paneWidth >= 36 ? ", less" : ",−").onTapGesture { tune(-1) }
-      Text(paneWidth >= 36 ? ". more" : ".+").onTapGesture { tune(1) }
-      Text("r reset").foregroundStyle(Station.muted).onTapGesture { resetWater() }
-    }.foregroundStyle(Station.mint).frame(width: paneWidth, alignment: .leading)
-  }
-
-  private func selectDial(_ step: Int) {
-    dialIndex = (dialIndex + step + RippleDial.all.count) % RippleDial.all.count
-  }
-
-  private func tune(_ step: Int) {
-    editWater { dial.adjust(&$0, by: step) }
-  }
-
-  private func resetWater() {
-    editWater { $0 = RippleConfiguration() }
-  }
-
-  private func editWater(_ change: (inout RippleConfiguration) -> Void) {
-    let now = MonotonicInstant.now()
-    let cursor = position(at: now)
-    let instant = ripples.instant(at: cursor)
-    change(&water)
-    ripples.retuneLatest(water)
-    // Changing the last drop's duration must preserve the age of earlier waves.
-    if transport.mode != .stopped {
-      transport.set(
-        transport.mode, at: ripples.count > 1 ? ripples.position(at: instant) : cursor, now: now)
-    }
   }
 
   private func sample(_ position: Double) -> Double {
@@ -409,7 +360,7 @@ struct GalleryScreen: View {
 
   private func play() {
     if selection == .ripple {
-      let seat = card.seatMap.seat(at: water.origin)
+      let seat = card.seatMap.seat(at: dropOrigin)
       let next = reservedSeat == seat ? nil : seat
       withAnimation(reduceMotion ? nil : .easeOut(duration: .milliseconds(320))) {
         reservedSeat = next
@@ -422,7 +373,7 @@ struct GalleryScreen: View {
       let now = MonotonicInstant.now()
       if transport.mode != .playing { ripples = RippleTimeline() }
       let instant = ripples.instant(at: position(at: now))
-      ripples.launch(water, at: instant)
+      ripples.launch(origin: dropOrigin, at: instant)
       transport.set(.playing, at: ripples.position(at: instant), now: now)
       return
     }

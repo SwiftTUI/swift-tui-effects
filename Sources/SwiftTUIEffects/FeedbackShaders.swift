@@ -14,9 +14,7 @@ extension FeedbackEffect {
       CellLayerShader(Shine(progress: progress))
     case .ripple(let configuration):
       CellLayerShader(
-        WaterRipple(
-          configuration: configuration,
-          waves: waves ?? [RippleWave(configuration, progress: progress)]))
+        WaterRipple(waves: waves ?? [RippleWave(configuration, progress: progress)]))
     case .sparkBurst(let seed):
       CellLayerShader.region(SparkBurst(seed: seed, progress: progress))
         .drawing(in: .outset(x: 5, y: 4))

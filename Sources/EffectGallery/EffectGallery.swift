@@ -49,7 +49,7 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case feedback(FeedbackEffect)
   }
 
-  func playback(ripple: RippleConfiguration = .init()) -> Playback {
+  var playback: Playback {
     switch self {
     case .aurora: .ambient(.aurora)
     case .radar: .ambient(.radar)
@@ -66,14 +66,14 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .chromaticEcho: .feedback(.chromaticEcho)
     case .jelly: .feedback(.jelly)
     case .focusRings: .feedback(.focusRings)
-    case .ripple: .feedback(.ripple(ripple))
+    case .ripple: .feedback(.ripple)
     }
   }
 
   var title: String { rawValue.replacingOccurrences(of: "-", with: " ").capitalized }
 
   var isAmbient: Bool {
-    if case .ambient = playback() { return true }
+    if case .ambient = playback { return true }
     return false
   }
 
@@ -114,7 +114,6 @@ extension GalleryEffect {
     let name = String(words[0]) + words.dropFirst().map { $0.capitalized }.joined()
     switch self {
     case .constellation, .rain, .fire, .stainedGlass: return ".\(name)(seed: 11)"
-    case .ripple: return ".ripple(settings)"
     case .sparkBurst: return ".\(name)(seed: 17)"
     default: return ".\(name)"
     }
@@ -123,7 +122,7 @@ extension GalleryEffect {
   func modifierLines(width: Int) -> [String] {
     let call = isAmbient ? ".ambientEffect(" : ".feedbackEffect("
     let sample =
-      switch playback() {
+      switch playback {
       case .ambient: "phase: phase)"
       case .feedback(.ripple): "trigger: dropCount)"
       case .feedback: "progress: progress)"
