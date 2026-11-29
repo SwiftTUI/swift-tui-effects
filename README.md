@@ -32,6 +32,7 @@ Run `swift run -c release effect-gallery` from this package. Use ↑/↓ to brow
 | `.chromaticEcho`<br>Colored copies of the lettering separate and then slide back into place. | ![Colored afterimages around a signal trace](Media/chromatic-echo.gif) |
 | `.focusRings`<br>Concentric outlines expand beyond the view’s edges. | ![Rings expanding around a confirmed fix](Media/focus-rings.gif) |
 | `.jelly`<br>The view squashes, stretches and springs back into shape. | ![A signal card bouncing back to its original shape](Media/jelly.gif) |
+| `.jump`<br>The view hops upward, lands, and makes one smaller bounce. | ![A coordinate fix jumping and bouncing once](Media/jump.gif) |
 | `.ripple`<br>Concentric waves bend the content and catch the light as they spread. | ![A wave spreading across a seating chart](Media/ripple.gif) |
 | `.shake`<br>The view shakes from side to side in smaller swings until it settles. | ![A rejected coordinate fix shaking from side to side](Media/shake.gif) |
 | `.shine`<br>A soft band of light sweeps diagonally across the view. | ![A glint crossing a signal card](Media/shine.gif) |

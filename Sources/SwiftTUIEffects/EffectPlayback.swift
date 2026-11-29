@@ -2,6 +2,8 @@ public import SwiftTUIViews
 
 /// A one-shot effect played on a mounted view when a value changes.
 public enum FeedbackEffect: Equatable, Sendable {
+  /// The view jumps upward, lands, and bounces once before settling.
+  case jump
   /// The view shakes from side to side and settles back into place.
   case shake
   /// A diagonal band of light travels across the painted glyphs.
@@ -21,6 +23,7 @@ public enum FeedbackEffect: Equatable, Sendable {
 
   package var duration: Duration {
     switch self {
+    case .jump: .milliseconds(750)
     case .shake: .milliseconds(600)
     case .shine: .milliseconds(700)
     case .sparkBurst: .milliseconds(900)
@@ -33,7 +36,8 @@ public enum FeedbackEffect: Equatable, Sendable {
 
   private var sampleOffset: CellSampleOffset {
     switch self {
-    case .shake: .cells(x: Shake.amplitude, y: 0)
+    case .jump: .cells(x: 0, y: FeedbackTranslation.jumpHeight)
+    case .shake: .cells(x: FeedbackTranslation.shakeWidth, y: 0)
     case .shine, .sparkBurst, .focusRings: .zero
     case .chromaticEcho: .cells(x: ChromaticEcho.horizontalReach, y: 1)
     case .jelly: .cells(x: 4, y: 2)

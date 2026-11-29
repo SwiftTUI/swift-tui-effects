@@ -25,6 +25,17 @@ struct FeedbackShaderTests {
     }
   }
 
+  @Test("Jump lifts the whole view four rows, lands, and rebounds one row")
+  func jump() {
+    let panel = label.padding(1).background(.blue)
+    let samples: [(Double, Int)] = [
+      (0, 0), (1.0 / 6, 3), (1.0 / 3, 4), (0.5, 3), (2.0 / 3, 0), (5.0 / 6, 1), (1, 0),
+    ]
+    for (phase, height) in samples {
+      #expect(draw(panel.feedbackEffect(.jump, progress: phase)) == draw(panel.offset(y: -height)))
+    }
+  }
+
   @Test("The shine moves along existing linked text and keeps wide glyphs intact")
   func shine() {
     let baseline = draw(label)
@@ -320,7 +331,7 @@ struct FeedbackShaderTests {
   func endpoints() {
     let baseline = draw(label)
     for effect: FeedbackEffect in [
-      .shake, .shine, .ripple, .sparkBurst(), .chromaticEcho, .jelly, .focusRings,
+      .jump, .shake, .shine, .ripple, .sparkBurst(), .chromaticEcho, .jelly, .focusRings,
     ] {
       for frame in [0.0, 1.0, -.infinity, .infinity, .nan] {
         #expect(draw(label.feedbackEffect(effect, progress: frame)) == baseline)

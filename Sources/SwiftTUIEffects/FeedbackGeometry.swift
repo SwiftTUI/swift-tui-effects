@@ -1,18 +1,27 @@
 import Foundation
 import SwiftTUIViews
 
-/// Translate the whole painted layer through three progressively smaller oscillations.
-struct Shake: CellLayerKernel {
-  static let amplitude = 4
-  let offset: Int
+/// Moves a painted view as a unit, including its background and wide glyphs.
+struct FeedbackTranslation: CellLayerKernel {
+  static let shakeWidth = 4
+  static let jumpHeight = 4
+  let offset: CellPoint
 
-  init(progress: Double) {
+  static func shake(at progress: Double) -> Self {
     let swing = sin(6 * .pi * progress) * (1 - progress)
-    offset = Int((Double(Self.amplitude) * swing).rounded())
+    return Self(offset: .init(x: Int((Double(shakeWidth) * swing).rounded()), y: 0))
+  }
+
+  static func jump(at progress: Double) -> Self {
+    // Under the same gravity, a bounce lasting half as long rises a quarter as high.
+    let t = 3 * progress
+    let arc = t < 2 ? t * (2 - t) : (t - 2) * (3 - t)
+    let rows = Int((Double(jumpHeight) * arc).rounded())
+    return Self(offset: .init(x: 0, y: -rows))
   }
 
   func shade(at point: CellPoint, in source: CellLayer, context: CellEffectContext) -> CellSample {
-    source.sample(at: CellPoint(x: point.x - offset, y: point.y))
+    source.sample(at: CellPoint(x: point.x - offset.x, y: point.y - offset.y))
   }
 }
 

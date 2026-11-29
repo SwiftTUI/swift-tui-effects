@@ -36,7 +36,7 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
   case aurora, radar, caustics
   case heatHaze = "heat-haze"
   case phosphor, constellation, rain, fire
-  case halftone, shake, shine
+  case halftone, jump, shake, shine
   case sparkBurst = "spark-burst"
   case chromaticEcho = "chromatic-echo"
   case jelly
@@ -59,6 +59,7 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .rain: .ambient(.rain(seed: 11))
     case .fire: .ambient(.fire(seed: 11))
     case .halftone: .ambient(.halftone)
+    case .jump: .feedback(.jump)
     case .shake: .feedback(.shake)
     case .shine: .feedback(.shine)
     case .sparkBurst: .feedback(.sparkBurst(seed: 17))
@@ -83,6 +84,7 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     case .radar: "A phosphor sweep picks out the range rings."
     case .chromaticEcho: "Two color echoes pull away from the lettering."
     case .jelly: "The card squashes and springs back into shape."
+    case .jump: "The fix hops up and bounces once when it lands."
     case .focusRings: "Rings radiate from the confirmed fix."
     case .heatHaze: "Rising heat bends the ridge from side to side."
     case .phosphor: "A rolling scan lights up the receiver trace."

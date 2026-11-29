@@ -29,7 +29,7 @@ struct EffectPlaybackTests {
   func feedbackBypass() {
     let plain = paint(board)
     for effect in [
-      FeedbackEffect.shake, .shine, .ripple, .sparkBurst(seed: 7), .jelly, .chromaticEcho,
+      FeedbackEffect.jump, .shake, .shine, .ripple, .sparkBurst(seed: 7), .jelly, .chromaticEcho,
       .focusRings,
     ] {
       for value: Double in [-1, 0, 1, 2, .infinity, -.infinity, .nan] {
@@ -65,7 +65,7 @@ struct EffectPlaybackTests {
 
   @Test(
     "Feedback starts on a change, accepts another input mid-run, and settles on its original view",
-    arguments: [FeedbackEffect.shine, .shake])
+    arguments: [FeedbackEffect.shine, .shake, .jump])
   func triggeredPlayback(effect: FeedbackEffect) throws {
     let log = MountLog()
     let host = try RunLoopTestHarness(size: size) {
