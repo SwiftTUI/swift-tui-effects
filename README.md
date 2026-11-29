@@ -1,5 +1,9 @@
 # SwiftTUI Effects
 
+Drop-in view animation and feedback effects for SwiftTUI apps. Made with SwiftTUI's layer effect and animation APIs to add visual feedback to interactions, and instant flair to views.
+
+## Usage
+
 Add the `SwiftTUIEffects` product to your SwiftTUI target to animate views that stay on screen. Use `feedbackEffect` to play an effect when a value changes and `ambientEffect` to loop one while a condition holds.
 
 ```swift
