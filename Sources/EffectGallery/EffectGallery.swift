@@ -3,7 +3,7 @@ import SwiftTUI
 import SwiftTUIEffects
 
 @main
-struct EffectGalleryApp: App {
+struct EffectGalleryApp: App, SwiftTUICommand {
   nonisolated static let configuration = CommandConfiguration(
     commandName: "effect-gallery",
     abstract: "Explore visual effects on a mounted SwiftTUI view.")
