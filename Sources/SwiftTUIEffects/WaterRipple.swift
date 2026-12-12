@@ -1,5 +1,18 @@
-import Foundation
 import SwiftTUIViews
+
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#elseif canImport(Android)
+  import Android
+#elseif canImport(Musl)
+  import Musl
+#elseif canImport(WASILibc)
+  import WASILibc
+#elseif canImport(ucrt)
+  import ucrt
+#endif
 
 /// One wave packet sampled at a specific age. The slope of the height field
 /// is a vector so disturbances from different origins can interfere.

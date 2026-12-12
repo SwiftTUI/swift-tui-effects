@@ -22,4 +22,12 @@ hooks = [
     files = '.*\.swift$',
     pass_filenames = true
   },
+  {
+    id = "no-foundation-in-library-products",
+    name = "forbid Foundation imports in the library",
+    entry = "./Scripts/check_foundation_imports.sh",
+    language = "system",
+    files = '^(Sources/SwiftTUIEffects/.*\.swift|Scripts/check_foundation_imports\.sh)$',
+    pass_filenames = false
+  },
 ]

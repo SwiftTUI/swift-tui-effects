@@ -1,5 +1,18 @@
-import Foundation
 import SwiftTUIViews
+
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#elseif canImport(Android)
+  import Android
+#elseif canImport(Musl)
+  import Musl
+#elseif canImport(WASILibc)
+  import WASILibc
+#elseif canImport(ucrt)
+  import ucrt
+#endif
 
 /// Stable random access to a rain lane or a burner. Each byte supplies a distinct field of its seed.
 private func weatherHash(_ x: Int, _ y: Int, seed: UInt64) -> UInt64 {

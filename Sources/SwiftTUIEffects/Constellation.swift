@@ -1,5 +1,18 @@
-import Foundation
 import SwiftTUIViews
+
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#elseif canImport(Android)
+  import Android
+#elseif canImport(Musl)
+  import Musl
+#elseif canImport(WASILibc)
+  import WASILibc
+#elseif canImport(ucrt)
+  import ucrt
+#endif
 
 /// Orbiting nodes connect to their nearest neighbors. Rasterizing the stars
 /// separately lets them glow more brightly than their connecting threads.

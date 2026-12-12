@@ -1,5 +1,18 @@
-import Foundation
 import SwiftTUIViews
+
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#elseif canImport(Android)
+  import Android
+#elseif canImport(Musl)
+  import Musl
+#elseif canImport(WASILibc)
+  import WASILibc
+#elseif canImport(ucrt)
+  import ucrt
+#endif
 
 /// Two rising currents pull horizontal samples in opposite directions. The
 /// narrow crests catch a little warm light even on a solid block of color.

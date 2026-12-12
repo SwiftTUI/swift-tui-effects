@@ -1,5 +1,18 @@
-import Foundation
 import SwiftTUIViews
+
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#elseif canImport(Android)
+  import Android
+#elseif canImport(Musl)
+  import Musl
+#elseif canImport(WASILibc)
+  import WASILibc
+#elseif canImport(ucrt)
+  import ucrt
+#endif
 
 /// Turn the luminance of painted spaces into clustered ink dots on a tinted
 /// sheet. Sliding the angled print screen by one period makes a complete loop.
