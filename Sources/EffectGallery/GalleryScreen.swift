@@ -398,7 +398,7 @@ struct GalleryScreen: View {
   }
 }
 
-private struct PhaseTrack: SliderStyle {
+private struct PhaseTrack: SliderStyle, Equatable {
   let width: Int
   let position: Double
 
