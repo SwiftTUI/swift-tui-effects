@@ -174,7 +174,7 @@ struct FeedbackShaderTests {
     #expect(
       draw(
         board.feedbackEffect(.ripple, progress: 0.35)
-          .environment(\.accessibilityReduceMotion, true)) == plain)
+          .environment(\.accessibilityPreferences.reduceMotion, true)) == plain)
     #expect(draw(board.feedbackEffect(.ripple(.init(amplitude: 0)), progress: 0.35)) == plain)
   }
 

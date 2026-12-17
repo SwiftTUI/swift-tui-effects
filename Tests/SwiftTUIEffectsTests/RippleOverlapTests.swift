@@ -111,7 +111,7 @@ private struct RippleControl: View {
     FeedbackPlayback(
       subject: panel, effect: .ripple(water), trigger: trigger, sampleInstant: instant
     )
-    .environment(\.accessibilityReduceMotion, reduced)
+    .environment(\.accessibilityPreferences.reduceMotion, reduced)
     .focusable()
     .onKeyPress { key in
       switch key.key {

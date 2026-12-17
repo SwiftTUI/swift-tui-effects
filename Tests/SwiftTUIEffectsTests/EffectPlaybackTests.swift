@@ -37,7 +37,8 @@ struct EffectPlaybackTests {
       }
       #expect(
         paint(
-          board.feedbackEffect(effect, progress: 0.4).environment(\.accessibilityReduceMotion, true)
+          board.feedbackEffect(effect, progress: 0.4).environment(
+            \.accessibilityPreferences.reduceMotion, true)
         )
           == plain)
     }
@@ -55,10 +56,13 @@ struct EffectPlaybackTests {
       #expect(paint(board.ambientEffect(effect, phase: .infinity)) == plain)
       #expect(paint(board.ambientEffect(effect, isActive: false)) == plain)
       #expect(
-        paint(board.ambientEffect(effect).environment(\.accessibilityReduceMotion, true)) == plain)
+        paint(
+          board.ambientEffect(effect).environment(\.accessibilityPreferences.reduceMotion, true))
+          == plain)
       #expect(
         paint(
-          board.ambientEffect(effect, phase: 0.25).environment(\.accessibilityReduceMotion, true))
+          board.ambientEffect(effect, phase: 0.25).environment(
+            \.accessibilityPreferences.reduceMotion, true))
           == plain)
     }
   }
