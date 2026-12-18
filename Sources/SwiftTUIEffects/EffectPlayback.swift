@@ -21,7 +21,7 @@ public enum FeedbackEffect: Equatable, Sendable {
   /// Concentric rings radiate around the subject.
   case focusRings
 
-  package var duration: Duration {
+  @_spi(Gallery) public var duration: Duration {
     switch self {
     case .jump: .milliseconds(750)
     case .shake: .milliseconds(600)
@@ -77,7 +77,7 @@ public enum AmbientEffect: Equatable, Sendable {
   /// A moving halftone screen breaks the subject into dots.
   case halftone
 
-  package var period: Duration {
+  @_spi(Gallery) public var period: Duration {
     switch self {
     case .aurora: .seconds(6)
     case .radar: .seconds(3)

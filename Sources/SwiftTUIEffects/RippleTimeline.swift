@@ -1,7 +1,7 @@
-import SwiftTUIViews
+public import SwiftTUIViews
 
 /// Shared by live triggers and the gallery's externally controlled clock.
-package struct RippleTimeline {
+@_spi(Gallery) public struct RippleTimeline {
   private struct Drop {
     let settings: RippleConfiguration
     let origin: UnitPoint
@@ -10,18 +10,20 @@ package struct RippleTimeline {
   }
 
   private var drops: [Drop] = []
-  package init() {}
+  @_spi(Gallery) public init() {}
 
-  package var isEmpty: Bool { drops.isEmpty }
-  package var count: Int { drops.count }
+  @_spi(Gallery) public var isEmpty: Bool { drops.isEmpty }
+  @_spi(Gallery) public var count: Int { drops.count }
   private var start: MonotonicInstant { drops.first?.start ?? .zero }
-  package var duration: Duration { start.duration(to: drops.lazy.map(\.end).max() ?? start) }
+  @_spi(Gallery) public var duration: Duration {
+    start.duration(to: drops.lazy.map(\.end).max() ?? start)
+  }
 
-  package func instant(at position: Double) -> MonotonicInstant {
+  @_spi(Gallery) public func instant(at position: Double) -> MonotonicInstant {
     start.advanced(by: duration * position)
   }
 
-  package func position(at instant: MonotonicInstant) -> Double {
+  @_spi(Gallery) public func position(at instant: MonotonicInstant) -> Double {
     guard !isEmpty else { return 0 }
     return start.duration(to: instant).totalSeconds / duration.totalSeconds
   }
@@ -35,7 +37,7 @@ package struct RippleTimeline {
     drops.removeAll { $0.end <= instant }
   }
 
-  package mutating func launch(
+  @_spi(Gallery) public mutating func launch(
     _ settings: RippleConfiguration = .init(), origin: UnitPoint = .center,
     at instant: MonotonicInstant
   ) {
@@ -54,7 +56,7 @@ package struct RippleTimeline {
 
   /// Draws a gallery sample. Before the first launch the scrubber inspects one drop.
   @MainActor
-  package func frame(
+  @_spi(Gallery) public func frame(
     for view: some View, position: Double,
     curve: (Double) -> Double
   ) -> some View {

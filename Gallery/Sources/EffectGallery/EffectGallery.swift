@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTUI
-import SwiftTUIEffects
+@_spi(Gallery) import SwiftTUIEffects
 
 @main
 struct EffectGalleryApp: App, SwiftTUICommand {

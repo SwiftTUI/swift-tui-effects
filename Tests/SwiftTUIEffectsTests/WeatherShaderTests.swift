@@ -1,5 +1,5 @@
-import SwiftTUI
 import SwiftTUIEffects
+import SwiftTUIRuntime
 import Testing
 
 @Suite("Weather shaders") @MainActor

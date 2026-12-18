@@ -2,7 +2,14 @@
 
 Drop-in view animation and feedback effects for SwiftTUI apps. Made with SwiftTUI's layer effect and animation APIs to add visual feedback to interactions, and instant flair to views.
 
+The library uses SwiftTUI Core. The runnable gallery and its launcher integration tests
+live in the separate `Gallery` package. Run `swift test --package-path Gallery --no-parallel` to test it.
+
 ## Usage
+
+```swift
+.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.1")
+```
 
 [Usage guide](https://swifttui.sh/docs/effects/documentation/swifttuieffects/getting-started) · [API reference](https://swifttui.sh/docs/effects/documentation/swifttuieffects)
 
@@ -29,7 +36,7 @@ struct Scanner: View {
 }
 ```
 
-Run `swift run -c release effect-gallery` from this package. Use ↑/↓ to browse and Space to replay feedback or pause and resume an ambient effect.
+Run `swift run --package-path Gallery -c release effect-gallery` from this package. Use ↑/↓ to browse and Space to replay feedback or pause and resume an ambient effect.
 
 ## Feedback effects
 

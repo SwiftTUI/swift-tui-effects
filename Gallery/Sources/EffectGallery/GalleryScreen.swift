@@ -1,5 +1,5 @@
 import SwiftTUI
-import SwiftTUIEffects
+@_spi(Gallery) import SwiftTUIEffects
 
 private enum Station {
   static let graphite = Color(hexRGB: 0x111b20)

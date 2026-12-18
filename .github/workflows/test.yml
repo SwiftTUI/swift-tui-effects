@@ -1,0 +1,23 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+    tags: ["*.*.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Library and gallery
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/swifttui/swift-tui-linux:swift-6.4.3
+    steps:
+      - uses: actions/checkout@v7
+      - run: Scripts/check_foundation_imports.sh
+      - run: swift test --no-parallel
+      - run: swift test --package-path Gallery --no-parallel
+      - run: swift run --package-path Gallery effect-gallery --help

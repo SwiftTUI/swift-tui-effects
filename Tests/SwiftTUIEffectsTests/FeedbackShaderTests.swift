@@ -1,5 +1,5 @@
-import SwiftTUI
-import SwiftTUIEffects
+@_spi(Gallery) import SwiftTUIEffects
+import SwiftTUIRuntime
 import Testing
 
 @MainActor

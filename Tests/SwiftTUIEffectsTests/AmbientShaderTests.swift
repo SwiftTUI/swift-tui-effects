@@ -1,5 +1,5 @@
-import SwiftTUI
 import SwiftTUIEffects
+import SwiftTUIRuntime
 import Testing
 
 @Suite("Ambient lighting") @MainActor

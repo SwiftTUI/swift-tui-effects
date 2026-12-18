@@ -1,8 +1,8 @@
-import SwiftTUI
+import SwiftTUIRuntime
 @_spi(Testing) import SwiftTUITestSupport
 import Testing
 
-@testable import SwiftTUIEffects
+@_spi(Gallery) @testable import SwiftTUIEffects
 
 @MainActor
 @Suite("Effect playback on mounted views")
