@@ -21,3 +21,27 @@ jobs:
       - run: swift test --no-parallel
       - run: swift test --package-path Gallery --no-parallel
       - run: swift run --package-path Gallery effect-gallery --help
+
+  macos:
+    name: macOS library and gallery
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify macOS and install pinned Swift
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          curl --fail --retry 3 -O https://download.swift.org/swiftly/darwin/swiftly.pkg
+          installer -pkg swiftly.pkg -target CurrentUserHomeDirectory
+          ~/.swiftly/bin/swiftly init --skip-install --quiet-shell-followup --assume-yes
+          . "$HOME/.swiftly/env.sh"
+          swiftly install --use --assume-yes "$(tr -d '[:space:]' < .swift-version)"
+          swiftly run swift --version
+          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+          echo "SWIFTLY_HOME_DIR=$HOME/.swiftly" >> "$GITHUB_ENV"
+      - run: swiftly run swift test --no-parallel
+      - run: swiftly run swift test --package-path Gallery --no-parallel
+      - run: swiftly run swift run --package-path Gallery effect-gallery --help
