@@ -1,4 +1,3 @@
-import Foundation
 import SwiftTUI
 @_spi(Gallery) import SwiftTUIEffects
 
@@ -70,7 +69,13 @@ enum GalleryEffect: String, CaseIterable, ExpressibleByArgument {
     }
   }
 
-  var title: String { rawValue.replacingOccurrences(of: "-", with: " ").capitalized }
+  private static func capitalized(_ word: Substring) -> String {
+    word.prefix(1).uppercased() + word.dropFirst()
+  }
+
+  var title: String {
+    rawValue.split(separator: "-").map(Self.capitalized).joined(separator: " ")
+  }
 
   var isAmbient: Bool {
     if case .ambient = playback { return true }
@@ -112,7 +117,7 @@ extension GalleryEffect.Playback {
 extension GalleryEffect {
   var member: String {
     let words = rawValue.split(separator: "-")
-    let name = String(words[0]) + words.dropFirst().map { $0.capitalized }.joined()
+    let name = String(words[0]) + words.dropFirst().map(Self.capitalized).joined()
     switch self {
     case .constellation, .rain, .fire: return ".\(name)(seed: 11)"
     case .sparkBurst: return ".\(name)(seed: 17)"
