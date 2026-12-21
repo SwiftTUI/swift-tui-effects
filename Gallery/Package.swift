@@ -7,8 +7,8 @@ let package = Package(
   products: [.executable(name: "effect-gallery", targets: ["EffectGallery"])],
   dependencies: [
     .package(name: "swift-tui-effects", path: ".."),
-    .package(url: "https://github.com/SwiftTUI/swift-tui.git", exact: "1.0.0-alpha.3"),
-    .package(url: "https://github.com/SwiftTUI/swift-tui-core.git", exact: "1.0.0-alpha.4"),
+    .package(url: "https://github.com/SwiftTUI/swift-tui.git", exact: "1.0.0-alpha.4"),
+    .package(url: "https://github.com/SwiftTUI/swift-tui-core.git", exact: "1.0.0-alpha.5"),
   ],
   targets: [
     .executableTarget(

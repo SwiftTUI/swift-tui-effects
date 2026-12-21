@@ -8,7 +8,7 @@ live in the separate `Gallery` package. Run `swift test --package-path Gallery -
 ## Usage
 
 ```swift
-.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.3")
+.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.4")
 ```
 
 [Usage guide](https://swifttui.sh/docs/effects/documentation/swifttuieffects/getting-started) · [API reference](https://swifttui.sh/docs/effects/documentation/swifttuieffects)
