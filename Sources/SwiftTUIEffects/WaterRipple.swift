@@ -84,7 +84,8 @@ struct WaterRipple: CellLayerKernel {
   private struct Optics {
     var dx = 0.0
     var dy = 0.0
-    var light = 0.0
+    var slope = SIMD2<Double>.zero
+    var nz = 1.0
   }
 
   func shade(at point: CellPoint, in source: CellLayer, context: CellEffectContext) -> CellSample {
@@ -99,16 +100,22 @@ struct WaterRipple: CellLayerKernel {
     let ray = optics(at: center, size: size, aspect: aspect)
     let dx = Int(ray.dx.rounded())
     let dy = Int(ray.dy.rounded())
-    if dx != 0 || dy != 0, glyph.width == 1, glyph.link == nil,
-      case .glyph(let neighbor) = source.sample(at: .init(x: point.x + dx, y: point.y + dy)),
-      neighbor.width == 1, neighbor.link == nil
-    {
-      glyph = neighbor
+    var paperPoint = point
+    var centerPaper: Color?
+    if dx != 0 || dy != 0, glyph.width == 1, glyph.link == nil {
+      let target = CellPoint(x: point.x + dx, y: point.y + dy)
+      if case .glyph(let neighbor) = source.sample(at: target), neighbor.width == 1,
+        neighbor.link == nil
+      {
+        centerPaper = glyph.opaquePaper
+        paperPoint = target
+        glyph = neighbor
+      }
     }
     if glyph.width == 1, glyph.link == nil, let paper = glyph.opaquePaper {
       let reversed = glyph.emphasis.contains(.reverse)
-      let inkKey = reversed ? \CellPaint.background : \CellPaint.foreground
-      let paperKey = reversed ? \CellPaint.foreground : \CellPaint.background
+      let samples = Paper(
+        point: point, center: centerPaper ?? paper, target: paperPoint, fallback: paper)
       // An undecorated painted space can carry two independently lit samples.
       // Use its ink for the upper half only where the two display colors differ.
       if glyph.character == " ", glyph.emphasis.subtracting(.reverse).isEmpty,
@@ -117,29 +124,43 @@ struct WaterRipple: CellLayerKernel {
         func halfColor(_ half: Int) -> Color {
           let offsetY = (Double(half) - 0.5) * 0.5 * aspect
           let sample = optics(at: center + SIMD2(0, offsetY), size: size, aspect: aspect)
-          let base = refractedPaper(paper, at: point, ray: sample, half: half, source: source)
-          if sample.light == 0 { return base }
+          let base = samples.refracted(ray: sample, half: half, source: source)
+          let light = illumination(sample)
+          if light == 0 { return base }
           return base.mixed(
-            with: sample.light > 0 ? Self.lightColor : .black,
-            amount: abs(sample.light), method: .linearLight)
+            with: light > 0 ? Self.lightColor : .black,
+            amount: abs(light), method: .linearLight)
         }
         let top = halfColor(0)
         let bottom = halfColor(1)
         if top != bottom {
           glyph.character = "▀"
-          glyph.paint[keyPath: inkKey] = .color(top)
+          if reversed {
+            glyph.paint.background = .color(top)
+          } else {
+            glyph.paint.foreground = .color(top)
+          }
         }
-        glyph.paint[keyPath: paperKey] = .color(bottom)
+        if reversed {
+          glyph.paint.foreground = .color(bottom)
+        } else {
+          glyph.paint.background = .color(bottom)
+        }
         return .glyph(glyph)
       }
       // Letterforms snap to a whole glyph. Interpolate the paper beneath them.
-      glyph.paint[keyPath: paperKey] = .color(
-        refractedPaper(paper, at: point, ray: ray, source: source))
+      let base = samples.refracted(ray: ray, source: source)
+      if reversed {
+        glyph.paint.foreground = .color(base)
+      } else {
+        glyph.paint.background = .color(base)
+      }
     }
-    if ray.light != 0 {
+    let light = illumination(ray)
+    if light != 0 {
       glyph.illuminate(
-        with: ray.light > 0 ? Self.lightColor : .black,
-        ink: abs(ray.light), paper: abs(ray.light), in: context)
+        with: light > 0 ? Self.lightColor : .black,
+        ink: abs(light), paper: abs(light), in: context)
     }
     return .glyph(glyph)
   }
@@ -151,46 +172,75 @@ struct WaterRipple: CellLayerKernel {
     let sx = slope.x
     let sy = slope.y
     let nz = 1 / sqrt(1 + sx * sx + sy * sy)
-    let nDotL = (Self.lightZ - sx * Self.lightX - sy * Self.lightY) * nz
-    let nDotH = max(0, (nDotL + nz) / Self.halfVectorLength)
-    // Remove the reflection of the undisturbed plane from the feedback pass.
-    let glint = pow(nDotH, Self.gloss) - Self.flatReflection
-    let light = Self.shading * (nDotL - Self.lightZ) + Self.specular * glint
-
     // Snell's law for an incident vertical ray from air into water (n = 1.333).
     // Intersect the transmitted ray with the plane at the water depth.
     let eta = 1 / 1.333
     let bend = sqrt(1 - eta * eta * (1 - nz * nz)) - eta * nz
     let scale = Self.depth * bend * nz / (eta + bend * nz)
-    return Optics(dx: scale * sx, dy: scale * sy / aspect, light: min(1, max(-1, light)))
+    return Optics(dx: scale * sx, dy: scale * sy / aspect, slope: slope, nz: nz)
   }
 
-  private func refractedPaper(
-    _ original: Color, at point: CellPoint, ray: Optics, half: Int? = nil, source: CellLayer
-  ) -> Color {
-    guard ray.dx != 0 || ray.dy != 0 else { return original }
-    let sampleY = half.map { Double($0) + 2 * ray.dy } ?? ray.dy
-    let left = Int(floor(ray.dx))
-    let top = Int(floor(sampleY))
-    func color(_ x: Int, _ y: Int) -> Color {
-      let row = half == nil ? y : y >> 1
+  // Painted spaces use the center ray only to choose a glyph. Light just the two visible halves.
+  private func illumination(_ ray: Optics) -> Double {
+    guard ray.slope != .zero else { return 0 }
+    let sx = ray.slope.x
+    let sy = ray.slope.y
+    let nz = ray.nz
+    let nDotL = (Self.lightZ - sx * Self.lightX - sy * Self.lightY) * nz
+    let nDotH = max(0, (nDotL + nz) / Self.halfVectorLength)
+    // Remove the reflection of the undisturbed plane from the feedback pass.
+    let glint = pow(nDotH, Self.gloss) - Self.flatReflection
+    let light = Self.shading * (nDotL - Self.lightZ) + Self.specular * glint
+    return min(1, max(-1, light))
+  }
+
+  /// The center and displaced glyph are already known in this immutable layer.
+  private struct Paper {
+    let point: CellPoint
+    let center: Color
+    let target: CellPoint
+    let fallback: Color
+
+    func refracted(ray: Optics, half: Int? = nil, source: CellLayer) -> Color {
+      guard ray.dx != 0 || ray.dy != 0 else { return fallback }
+      let sampleY = half.map { Double($0) + 2 * ray.dy } ?? ray.dy
+      let left = Int(floor(ray.dx))
+      let top = Int(floor(sampleY))
+      let u = ray.dx - Double(left)
+      let v = sampleY - Double(top)
       let bounds = source.bounds
-      let sample = CellPoint(
-        x: min(bounds.maxX - 1, max(bounds.origin.x, point.x + x)),
-        y: min(bounds.maxY - 1, max(bounds.origin.y, point.y + row)))
-      guard case .glyph(let glyph) = source.sample(at: sample), glyph.width == 1, glyph.link == nil,
-        let paper = glyph.opaquePaper
-      else { return original }
-      return paper
+      func column(_ x: Int) -> Int {
+        min(bounds.maxX - 1, max(bounds.origin.x, point.x + x))
+      }
+      func row(_ y: Int) -> Int {
+        min(bounds.maxY - 1, max(bounds.origin.y, point.y + (half == nil ? y : y >> 1)))
+      }
+      func color(_ x: Int, _ y: Int) -> Color {
+        let sample = CellPoint(x: x, y: y)
+        if sample == point { return center }
+        if sample == target { return fallback }
+        guard case .glyph(let glyph) = source.sample(at: sample), glyph.width == 1,
+          glyph.link == nil, let paper = glyph.opaquePaper
+        else { return fallback }
+        return paper
+      }
+      func mix(_ a: Color, _ b: Color, _ amount: Double) -> Color {
+        a == b ? a : a.mixed(with: b, amount: amount, method: .linearLight)
+      }
+      // A pair of half rows can occupy one cell. Clamping can also collapse either axis.
+      let x0 = column(left)
+      let x1 = column(left + 1)
+      func horizontal(_ y: Int) -> Color {
+        let a = color(x0, y)
+        if u == 0 || x0 == x1 { return a }
+        return mix(a, color(x1, y), u)
+      }
+      let y0 = row(top)
+      let y1 = row(top + 1)
+      let a = horizontal(y0)
+      if v == 0 || y0 == y1 { return a }
+      return mix(a, horizontal(y1), v)
     }
-    func mix(_ a: Color, _ b: Color, _ amount: Double) -> Color {
-      a == b ? a : a.mixed(with: b, amount: amount, method: .linearLight)
-    }
-    let u = ray.dx - Double(left)
-    let v = sampleY - Double(top)
-    let a = mix(color(left, top), color(left + 1, top), u)
-    let b = mix(color(left, top + 1), color(left + 1, top + 1), u)
-    return mix(a, b, v)
   }
 }
 
