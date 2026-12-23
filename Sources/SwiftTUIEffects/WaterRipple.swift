@@ -34,15 +34,28 @@ struct RippleWave: Equatable, Sendable {
     gain = water.amplitude * fade(progress / 0.07) * fade((1 - progress) / 0.18)
   }
 
-  func slope(at point: SIMD2<Double>, size: SIMD2<Double>) -> SIMD2<Double> {
-    let center = SIMD2(origin.x, origin.y) * size
-    let delta = point - center
-    let reach = hypot(max(center.x, size.x - center.x), max(center.y, size.y - center.y))
-    let radius = progress * (reach + 0.65 * wavelength)
-    // A finite-size impact has a horizontal tangent at the origin.
-    let core = 0.16 * wavelength
-    let distance = sqrt(delta.x * delta.x + delta.y * delta.y + core * core)
-    let offset = distance - core - radius
+  /// Coincident drops of the same wavelength share this geometry at a given ray.
+  fileprivate struct Geometry {
+    let delta: SIMD2<Double>
+    let distance: Double
+    let radialDistance: Double
+    let travelLimit: Double
+
+    init(_ wave: RippleWave, at point: SIMD2<Double>, size: SIMD2<Double>) {
+      let center = SIMD2(wave.origin.x, wave.origin.y) * size
+      delta = point - center
+      let reach = hypot(max(center.x, size.x - center.x), max(center.y, size.y - center.y))
+      travelLimit = reach + 0.65 * wave.wavelength
+      // A finite-size impact has a horizontal tangent at the origin.
+      let core = 0.16 * wave.wavelength
+      distance = sqrt(delta.x * delta.x + delta.y * delta.y + core * core)
+      radialDistance = distance - core
+    }
+  }
+
+  fileprivate func slope(in geometry: Geometry) -> SIMD2<Double> {
+    let radius = progress * geometry.travelLimit
+    let offset = geometry.radialDistance - radius
     let sigma = wavelength * (offset > 0 ? 0.44 : wake)
     let z = offset / sigma
     guard abs(z) < 3.5 else { return .zero }
@@ -54,13 +67,27 @@ struct RippleWave: Equatable, Sendable {
     let k = 2 * Double.pi / wavelength
     let phase = k * offset  // Zero dispersion keeps crests moving with the envelope.
     let derivative = -amplitude * (k * sin(phase) + z / sigma * cos(phase))
-    return derivative * delta / distance
+    return derivative * geometry.delta / geometry.distance
   }
 }
 
 /// One water surface and light for all the disturbances on a mounted view.
 struct WaterRipple: CellLayerKernel {
   let waves: [RippleWave]
+  private let sharedOrigin: RippleWave?
+
+  init(waves: [RippleWave]) {
+    self.waves = waves
+    if let first = waves.first, waves.count > 1,
+      waves.dropFirst().allSatisfy({
+        $0.origin == first.origin && $0.wavelength == first.wavelength
+      })
+    {
+      sharedOrigin = first
+    } else {
+      sharedOrigin = nil
+    }
+  }
 
   private static let depth = 15.0
   private static let specular = 0.06
@@ -167,7 +194,10 @@ struct WaterRipple: CellLayerKernel {
 
   private func optics(at point: SIMD2<Double>, size: SIMD2<Double>, aspect: Double) -> Optics {
     var slope = SIMD2<Double>.zero
-    for wave in waves { slope += wave.slope(at: point, size: size) }
+    let common = sharedOrigin.map { RippleWave.Geometry($0, at: point, size: size) }
+    for wave in waves {
+      slope += wave.slope(in: common ?? RippleWave.Geometry(wave, at: point, size: size))
+    }
     guard slope != .zero else { return Optics() }
     let sx = slope.x
     let sy = slope.y
