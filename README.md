@@ -5,10 +5,18 @@ Drop-in view animation and feedback effects for SwiftTUI apps. Made with SwiftTU
 The library uses SwiftTUI Core. The runnable gallery and its launcher integration tests
 live in the separate `Gallery` package. Run `swift test --package-path Gallery --no-parallel` to test it.
 
+## Changes in 1.0.0-alpha.8
+
+Use `Text("Loading").shimmer()` for a text highlight synchronized to the host
+clock. Effects pause for reduced motion and stable capture. Fades use the
+same perceptual color interpolation as Core gradients.
+
 ## Usage
 
+Use launcher `1.0.0-alpha.8` with Core `1.0.0-alpha.9`.
+
 ```swift
-.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.7")
+.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.8")
 ```
 
 [Usage guide](https://swifttui.sh/docs/effects/documentation/swifttuieffects/getting-started) · [API reference](https://swifttui.sh/docs/effects/documentation/swifttuieffects)
