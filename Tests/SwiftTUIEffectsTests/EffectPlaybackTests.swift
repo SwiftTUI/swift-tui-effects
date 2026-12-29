@@ -25,6 +25,27 @@ struct EffectPlaybackTests {
       .rasterSurface.cells
   }
 
+  @Test("Shimmer repeats on the shared clock and preserves the glyphs, paper and width")
+  func shimmer() {
+    let subject = Text("Loading 界").foregroundStyle(.blue).background(.red)
+    let plain = paint(subject)
+    func sample(_ travel: Double) -> [[RasterCell]] {
+      paint(
+        subject.layerEffect(
+          CellLayerShader(ShimmerBand(width: 6, travel: travel, tone: .white)),
+          maxSampleOffset: .cells(x: 0, y: 0)))
+    }
+    let lit = sample(3.5)
+    #expect(lit != plain)
+    #expect(lit == sample(19.5))
+    #expect(lit[0].map(\.character) == plain[0].map(\.character))
+    #expect(lit[0].map { $0.style?.backgroundColor } == plain[0].map { $0.style?.backgroundColor })
+    #expect(paint(subject.shimmer().environment(\.colorLevel, .ansi16)) == plain)
+    #expect(
+      paint(subject.shimmer().environment(\.accessibilityPreferences.reduceMotion, true)) == plain)
+    #expect(paint(subject.shimmer(speed: .infinity)) == plain)
+  }
+
   @Test("Feedback endpoints, invalid samples and reduced motion bypass the effect")
   func feedbackBypass() {
     let plain = paint(board)
