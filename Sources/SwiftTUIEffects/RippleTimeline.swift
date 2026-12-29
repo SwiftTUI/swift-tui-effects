@@ -63,10 +63,10 @@ public import SwiftTUIViews
     let samples =
       position.isFinite && !isEmpty ? waves(at: instant(at: position), curve: curve) : nil
     let phase = position.isFinite ? curve(position) : 0
-    return EnvironmentReader(\.accessibilityReduceMotion) { reduced in
+    return EnvironmentReader(\.motionLevel) { level in
       FeedbackEffect.ripple.frame(
         for: view, progress: phase,
-        enabled: !reduced && position.isFinite, waves: samples)
+        enabled: level == .full && position.isFinite, waves: samples)
     }
   }
 }

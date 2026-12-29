@@ -145,8 +145,8 @@ extension View {
   /// Values at or outside the ends of the unit interval and nonfinite values show the
   /// ordinary view. Reduced motion also shows the ordinary view.
   public func feedbackEffect(_ effect: FeedbackEffect, progress: Double) -> some View {
-    EnvironmentReader(\.accessibilityReduceMotion) { reduceMotion in
-      effect.frame(for: self, progress: progress, enabled: !reduceMotion)
+    EnvironmentReader(\.motionLevel) { level in
+      effect.frame(for: self, progress: progress, enabled: level == .full)
     }
   }
 
@@ -167,8 +167,8 @@ extension View {
   /// One unit is one cycle. Fractional negative and positive phases wrap. Nonfinite
   /// values and reduced motion show the ordinary view.
   public func ambientEffect(_ effect: AmbientEffect, phase: Double) -> some View {
-    EnvironmentReader(\.accessibilityReduceMotion) { reduceMotion in
-      effect.frame(for: self, phase: phase, enabled: !reduceMotion)
+    EnvironmentReader(\.motionLevel) { level in
+      effect.frame(for: self, phase: phase, enabled: level == .full)
     }
   }
 }
