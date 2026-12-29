@@ -35,13 +35,13 @@ struct HeatHaze: CellLayerKernel {
     let colors = context.resolvedColors(for: glyph.paint, emphasis: glyph.emphasis)
     let warmth = 0.12 + 0.23 * pow(max(0, curl), 4)
     let light = Color(hexRGB: 0xffbb6d)
-    let ink = colors.foreground.interpolated(to: light, progress: warmth, method: .encodedRGB)
+    let ink = colors.foreground.interpolated(to: light, progress: warmth, method: .perceptual)
     let reversed = glyph.emphasis.contains(.reverse)
     glyph.paint[keyPath: reversed ? \CellPaint.background : \CellPaint.foreground] = .color(ink)
     let paperKey = reversed ? \CellPaint.foreground : \CellPaint.background
     if glyph.paint[keyPath: paperKey] != .default {
       glyph.paint[keyPath: paperKey] = .color(
-        colors.background.interpolated(to: light, progress: warmth * 0.55, method: .encodedRGB))
+        colors.background.interpolated(to: light, progress: warmth * 0.55, method: .perceptual))
     }
     return .glyph(glyph)
   }

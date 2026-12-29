@@ -154,9 +154,10 @@ struct WaterRipple: CellLayerKernel {
           let base = samples.refracted(ray: sample, half: half, source: source)
           let light = illumination(sample)
           if light == 0 { return base }
-          return base.mixed(
-            with: light > 0 ? Self.lightColor : .black,
-            amount: abs(light), method: .linearLight)
+          // Specular reflection adds light energy in proportion to illumination.
+          return base.interpolated(
+            to: light > 0 ? Self.lightColor : .black,
+            progress: abs(light), method: .linearLight)
         }
         let top = halfColor(0)
         let bottom = halfColor(1)
@@ -254,8 +255,9 @@ struct WaterRipple: CellLayerKernel {
         else { return fallback }
         return paper
       }
+      // Bilinear resampling averages pixel energy across reflected rays.
       func mix(_ a: Color, _ b: Color, _ amount: Double) -> Color {
-        a == b ? a : a.mixed(with: b, amount: amount, method: .linearLight)
+        a == b ? a : a.interpolated(to: b, progress: amount, method: .linearLight)
       }
       // A pair of half rows can occupy one cell. Clamping can also collapse either axis.
       let x0 = column(left)

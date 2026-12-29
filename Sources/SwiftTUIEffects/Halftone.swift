@@ -37,8 +37,8 @@ struct Halftone: CellLayerKernel {
       }
     }
     glyph.character = dots.mask == 0 ? " " : dots.glyph
-    let paper = colors.background.interpolated(to: Self.sheet, progress: 0.73, method: .encodedRGB)
-    let ink = colors.background.interpolated(to: Self.ink, progress: 0.79, method: .encodedRGB)
+    let paper = colors.background.interpolated(to: Self.sheet, progress: 0.73, method: .perceptual)
+    let ink = colors.background.interpolated(to: Self.ink, progress: 0.79, method: .perceptual)
     let reversed = glyph.emphasis.contains(.reverse)
     glyph.paint.foreground = .color(reversed ? paper : ink)
     glyph.paint.background = .color(reversed ? ink : paper)

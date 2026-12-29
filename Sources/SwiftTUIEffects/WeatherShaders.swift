@@ -132,7 +132,7 @@ struct Fire: CellLayerKernel {
     } else {
       let colors = context.resolvedColors(for: glyph.paint, emphasis: glyph.emphasis)
       let light = colors.background.interpolated(
-        to: color, progress: min(0.48, heat * 0.48), method: .encodedRGB)
+        to: color, progress: min(0.48, heat * 0.48), method: .perceptual)
       if reversed {
         glyph.paint.foreground = .color(light)
       } else {

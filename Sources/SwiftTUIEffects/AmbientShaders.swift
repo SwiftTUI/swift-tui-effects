@@ -38,9 +38,9 @@ struct AmbientLight: CellLayerKernel {
     let reversed = glyph.emphasis.contains(.reverse)
     let colors = context.resolvedColors(for: glyph.paint, emphasis: glyph.emphasis)
     let ink = colors.foreground.interpolated(
-      to: light.color, progress: 0.29 * light.strength, method: .encodedRGB)
+      to: light.color, progress: 0.29 * light.strength, method: .perceptual)
     let paper = colors.background.interpolated(
-      to: light.color, progress: 0.62 * light.strength, method: .encodedRGB)
+      to: light.color, progress: 0.62 * light.strength, method: .perceptual)
     glyph.paint.foreground = .color(reversed ? paper : ink)
     glyph.paint.background = .color(reversed ? ink : paper)
     return .glyph(glyph)
@@ -55,7 +55,7 @@ struct AmbientLight: CellLayerKernel {
     let violet = 0.77 * exp(-7 * abs(y - violetRidge))
     let rays = 0.74 + 0.26 * pow(cos(34 * x + 2 * angle + sin(6 * x - angle)), 2)
     let color = Color(hexRGB: 0x23eeb3).interpolated(
-      to: Color(hexRGB: 0xbb72ff), progress: violet / (green + violet), method: .encodedRGB)
+      to: Color(hexRGB: 0xbb72ff), progress: violet / (green + violet), method: .perceptual)
     return (color, max(green, violet) * rays)
   }
 
@@ -98,9 +98,9 @@ struct WaterSurface: CellLayerKernel {
     let ridge = max(0, 1 - abs(swell + cross + 0.36 * sin(2 * y + angle)) * 1.8)
     let colors = context.resolvedColors(for: glyph.paint, emphasis: glyph.emphasis)
     let ink = colors.foreground.interpolated(
-      to: Color(hexRGB: 0xc0ffee), progress: 0.40 * ridge, method: .encodedRGB)
+      to: Color(hexRGB: 0xc0ffee), progress: 0.40 * ridge, method: .perceptual)
     let paper = colors.background.interpolated(
-      to: Color(hexRGB: 0x3ccac7), progress: 0.07 + 0.46 * ridge * ridge, method: .encodedRGB)
+      to: Color(hexRGB: 0x3ccac7), progress: 0.07 + 0.46 * ridge * ridge, method: .perceptual)
     let reversed = glyph.emphasis.contains(.reverse)
     glyph.paint.foreground = .color(reversed ? paper : ink)
     glyph.paint.background = .color(reversed ? ink : paper)

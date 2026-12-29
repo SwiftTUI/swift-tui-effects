@@ -58,8 +58,9 @@ private struct Shine: CellLayerKernel {
     let distance = abs(x + tilt * y - center) / band
     guard distance < 1 else { return original }
 
-    let light = Self.edge.mixed(
-      with: Self.glint, amount: max(0, 1 - 2 * distance), method: .linearLight)
+    // Interpolate incident light in proportion to the glint intensity.
+    let light = Self.edge.interpolated(
+      to: Self.glint, progress: max(0, 1 - 2 * distance), method: .linearLight)
     let opacity = 0.7 * (1 - distance)
     glyph.illuminate(with: light, ink: opacity, paper: 0.28 * opacity, in: context)
     if distance < 0.23 { glyph.emphasis.insert(.bold) }
@@ -68,7 +69,8 @@ private struct Shine: CellLayerKernel {
 }
 
 extension CellGlyph {
-  /// Light the displayed ink, including reverse video. Keep transparent paper transparent.
+  /// Blend incident light in linear light so intensity scales both ink and
+  /// paper by physical energy. Preserve reverse video and transparency.
   mutating func illuminate(
     with light: Color, ink: Double, paper: Double = 0, in context: CellEffectContext
   ) {
@@ -77,10 +79,10 @@ extension CellGlyph {
     let inkKey = reversed ? \CellPaint.background : \CellPaint.foreground
     let paperKey = reversed ? \CellPaint.foreground : \CellPaint.background
     paint[keyPath: inkKey] = .color(
-      colors.foreground.mixed(with: light, amount: ink, method: .linearLight))
+      colors.foreground.interpolated(to: light, progress: ink, method: .linearLight))
     if paper > 0, paint[keyPath: paperKey] != .default {
       paint[keyPath: paperKey] = .color(
-        colors.background.mixed(with: light, amount: paper, method: .linearLight))
+        colors.background.interpolated(to: light, progress: paper, method: .linearLight))
     }
   }
 }
