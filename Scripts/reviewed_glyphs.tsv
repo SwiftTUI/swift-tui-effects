@@ -1,0 +1,43 @@
+# Unicode 18.0.0. Review new literal scalars against https://www.unicode.org/Public/18.0.0/ucd/
+# EastAsianWidth.txt and emoji/emoji-data.txt give the three properties. Use basic, standard,
+# legacy, opt-in (explicit choice) or content (data outside automatic chrome).
+# Code point	EAW	Emoji	Emoji_Presentation	Tier	Reason
+U+00B0	A	no	no	content	Gallery specimen text or artwork.
+U+00B1	A	no	no	content	Gallery specimen text or artwork.
+U+00B7	A	no	no	content	Gallery specimen text or artwork.
+U+00BC	A	no	no	content	Gallery specimen text or artwork.
+U+00BD	A	no	no	content	Gallery specimen text or artwork.
+U+00D7	A	no	no	content	Gallery specimen text or artwork.
+U+2022	A	no	no	content	Gallery specimen text or artwork.
+U+2190	A	no	no	content	Gallery specimen text or artwork.
+U+2191	A	no	no	content	Gallery specimen text or artwork.
+U+2192	A	no	no	content	Gallery specimen text or artwork.
+U+2193	A	no	no	content	Gallery specimen text or artwork.
+U+2212	N	no	no	content	Gallery specimen text or artwork.
+U+2295	A	no	no	content	Gallery specimen text or artwork.
+U+2316	N	no	no	content	Gallery specimen text or artwork.
+U+2500	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2501	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2502	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+256D	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+256E	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+256F	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2570	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2571	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2572	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2580	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2581	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2582	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2583	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2584	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2585	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2586	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2587	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2588	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2591	N	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2592	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+2593	A	no	no	basic	Cell drawing. Portable output uses the ASCII palette.
+U+25B8	N	no	no	content	Gallery specimen text or artwork.
+U+25C9	N	no	no	content	Gallery specimen text or artwork.
+U+25CF	A	no	no	content	Gallery specimen text or artwork.
+U+2713	N	no	no	content	Gallery specimen text or artwork.

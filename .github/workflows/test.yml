@@ -17,6 +17,7 @@ jobs:
       image: ghcr.io/swifttui/swift-tui-linux:swift-6.4.3
     steps:
       - uses: actions/checkout@v7
+      - run: python3 Scripts/check_glyphs.py
       - run: Scripts/check_foundation_imports.sh
       - run: swift test --no-parallel
       - run: swift test --package-path Gallery --no-parallel
@@ -29,6 +30,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - run: python3 Scripts/check_glyphs.py
       - name: Verify macOS and install pinned Swift
         run: |
           set -euo pipefail
