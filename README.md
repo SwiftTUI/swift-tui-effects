@@ -13,10 +13,10 @@ same perceptual color interpolation as Core gradients.
 
 ## Usage
 
-Use launcher `1.0.0-alpha.11` with Core `1.0.0-alpha.12`.
+Use launcher `1.0.0-alpha.12` with Core `1.0.0-alpha.13`.
 
 ```swift
-.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.11")
+.package(url: "https://github.com/SwiftTUI/swift-tui-effects.git", exact: "1.0.0-alpha.12")
 ```
 
 [Usage guide](https://swifttui.sh/docs/effects/documentation/swifttuieffects/getting-started) · [API reference](https://swifttui.sh/docs/effects/documentation/swifttuieffects)
